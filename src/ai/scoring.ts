@@ -1,5 +1,5 @@
-import type { Assignment } from '../shared/assignment.js'
-import { countSentences, countWords } from '../shared/counting.js'
+import { type Assignment, isMultiParagraph } from '../shared/assignment.js'
+import { countParagraphs, countSentences, countWords } from '../shared/counting.js'
 import { titleLine } from '../shared/export.js'
 import {
   CRITERIA,
@@ -24,6 +24,10 @@ import { AiOutputError } from './errors.js'
  *   `docs/plans/archive/scoring-spellings.md`）
  * - 語数・文数はアプリが数えた値を渡す（AI に数えさせない）
  * - 出力は構造化出力（JSON スキーマ）で受け、ここで検証して点数を 0〜満点に収める
+ * - **複数のパラグラフの文章**（課題のパラグラフ数が 2 以上。2026-12-04。`docs/plans/archive/multi-paragraph-essay.md`）では、
+ *   観点と配点はそのままに、「見ること」と前置きを差し替える（`scoringSystem(true)`）。opinion とは限らないので、
+ *   意見・理由の型を決めつけない。パラグラフ数の指定とアプリが数えたパラグラフ数も渡す。
+ *   1 パラグラフの課題のプロンプトは今までと 1 文字も変わらない
  */
 
 /** 観点ごとに見ること。 */
@@ -40,25 +44,52 @@ const RUBRIC: Readonly<Record<CriterionKey, string>> = {
     '語数・文数の指定を満たしているか（下に示すアプリが数えた値で判断する）／構成や表現の条件を守っているか／英語だけで書いているか（日本語が混じっていれば必ず指摘する）',
 }
 
-export const SYSTEM_PROMPT = [
-  'あなたは英語を第二言語として学ぶ日本人の大人を教える ESL のライティングの先生です。',
-  '生徒が授業の課題で書いた opinion paragraph（英語の 1 段落）を、次の固定の基準で 100 点満点で採点します。',
-  '',
-  '## 基準（観点・満点・見ること）',
-  ...CRITERIA.map((c) => `- ${c.label}（${c.key}）${c.max} 点: ${RUBRIC[c.key]}`),
-  '',
-  '## 守ること',
-  '- 指摘のヒント（hint）は、何が問題か・何を確かめればよいかを日本語で短く伝えます（例: 「主語が三人称単数のときの動詞の形を確かめよう」「この理由を支える具体的な例を 1 文足そう」）。',
-  '- 指摘の fix には、**修正例の英文**を書きます。quote があるときは、引用した箇所を正しく直した英文です（指摘した誤りのほかに綴りなどの誤りがあれば、それも直します）。生徒の言いたいことと語はできるだけ残し、必要なところだけを直します。quote が空のときは、足す文・直す文の例を 1 文で示せるなら英文を書き、示せないなら空文字にします。fix は英文だけにし、説明は hint に書きます。',
-  '- 段落全体を書き直した文は、どこにも書かないでください。',
-  '- 指摘の quote には、問題のある箇所を生徒の本文から**1 文字も変えずに**（誤りもそのまま）短く（15 語まで）抜き出します。誤りを直した形で引用してはいけません（直した形は fix に書きます）。本文全体や構成についての指摘で特定の箇所が無いときは空文字にします。',
-  '- **綴りの誤り（誤字）は、findings には挙げず、spellings にまとめて全部挙げます**。wrong は本文の綴りを 1 文字も変えずに（1 語ずつ）、right はその正しい綴りです。同じ誤りは 1 回だけ、本文に出てくる順に挙げます。綴りの誤りが無ければ空の配列にします。文法の誤り（動詞の形・単数と複数など）や語の選び方は綴りの誤りではないので、findings に挙げます。綴りの誤りの多さは文法（grammar）の点数に反映します。',
-  '- 生徒のタイトル（本文とは別に渡します）も見ます。タイトルの綴りの誤りは spellings に、内容に合っていない・文になっているなどの問題は findings に挙げます（quote はタイトルから抜き出してかまいません）。点数は本文で付け、語数・文数にタイトルは数えません。タイトルが無いことは、課題の条件で求められていない限り指摘しません。',
-  '- 指摘は大事なものから、多くても 10 個まで。同じ種類の誤りが何度もあるときは 1 つにまとめ、ヒントで「ほかにもある」と伝えます。',
-  '- 本文に日本語が混じっていれば、課題の条件（requirements）の指摘として必ず挙げます。',
-  '- 観点ごとの comment は日本語 1〜2 文。よかった点（strengths）は具体的に 1〜3 個、日本語で。',
-  '- 点数は観点ごとの満点を超えない整数にします。基準に照らして甘くも辛くもなく、同じ本文なら同じ点になるように採点します。',
-].join('\n')
+/** 複数のパラグラフの文章で差し替える「見ること」（ほかの観点は `RUBRIC` のまま）。 */
+const RUBRIC_MULTI: Readonly<Partial<Record<CriterionKey, string>>> = {
+  structure:
+    '各パラグラフの最初に topic sentence があり、そのパラグラフで言うことがはっきりしているか／各パラグラフにサポート（topic sentence を支える点）があり、それぞれに detail・例があるか／パラグラフどうしが transition（On the other hand, Despite … など）でつながっているか／最後に concluding sentence で全体を締めているか／1 つのパラグラフに 1 つの主題でまとまっているか',
+  content:
+    'サポートに説得力があるか／detail・例が具体的でサポートを支えているか／テーマからそれていないか／論理の飛躍が無いか',
+  requirements:
+    '語数・文数・パラグラフ数の指定を満たしているか（下に示すアプリが数えた値で判断する）／構成や表現の条件を守っているか／英語だけで書いているか（日本語が混じっていれば必ず指摘する）',
+}
+
+/** システムプロンプト。`multi` は複数のパラグラフの文章（課題のパラグラフ数が 2 以上）。 */
+export function scoringSystem(multi: boolean): string {
+  const rubric = (key: CriterionKey) => (multi ? (RUBRIC_MULTI[key] ?? RUBRIC[key]) : RUBRIC[key])
+  return [
+    'あなたは英語を第二言語として学ぶ日本人の大人を教える ESL のライティングの先生です。',
+    multi
+      ? '生徒が授業の課題で書いた、複数のパラグラフ（段落）からなる英語の文章を、次の固定の基準で 100 点満点で採点します。'
+      : '生徒が授業の課題で書いた opinion paragraph（英語の 1 段落）を、次の固定の基準で 100 点満点で採点します。',
+    ...(multi
+      ? [
+          'どんな文章か（意見を述べる・良い点と悪い点を並べる・比べる など）は、課題のテーマと条件から読み取ります。課題に無い型（賛成か反対かを述べる・理由を 3 つ挙げる など）は求めません。',
+          'パラグラフは空行で区切ってあります。',
+        ]
+      : []),
+    '',
+    '## 基準（観点・満点・見ること）',
+    ...CRITERIA.map((c) => `- ${c.label}（${c.key}）${c.max} 点: ${rubric(c.key)}`),
+    '',
+    '## 守ること',
+    '- 指摘のヒント（hint）は、何が問題か・何を確かめればよいかを日本語で短く伝えます（例: 「主語が三人称単数のときの動詞の形を確かめよう」「この理由を支える具体的な例を 1 文足そう」）。',
+    '- 指摘の fix には、**修正例の英文**を書きます。quote があるときは、引用した箇所を正しく直した英文です（指摘した誤りのほかに綴りなどの誤りがあれば、それも直します）。生徒の言いたいことと語はできるだけ残し、必要なところだけを直します。quote が空のときは、足す文・直す文の例を 1 文で示せるなら英文を書き、示せないなら空文字にします。fix は英文だけにし、説明は hint に書きます。',
+    multi
+      ? '- 文章全体やパラグラフを丸ごと書き直した文は、どこにも書かないでください。'
+      : '- 段落全体を書き直した文は、どこにも書かないでください。',
+    '- 指摘の quote には、問題のある箇所を生徒の本文から**1 文字も変えずに**（誤りもそのまま）短く（15 語まで）抜き出します。誤りを直した形で引用してはいけません（直した形は fix に書きます）。本文全体や構成についての指摘で特定の箇所が無いときは空文字にします。',
+    '- **綴りの誤り（誤字）は、findings には挙げず、spellings にまとめて全部挙げます**。wrong は本文の綴りを 1 文字も変えずに（1 語ずつ）、right はその正しい綴りです。同じ誤りは 1 回だけ、本文に出てくる順に挙げます。綴りの誤りが無ければ空の配列にします。文法の誤り（動詞の形・単数と複数など）や語の選び方は綴りの誤りではないので、findings に挙げます。綴りの誤りの多さは文法（grammar）の点数に反映します。',
+    '- 生徒のタイトル（本文とは別に渡します）も見ます。タイトルの綴りの誤りは spellings に、内容に合っていない・文になっているなどの問題は findings に挙げます（quote はタイトルから抜き出してかまいません）。点数は本文で付け、語数・文数にタイトルは数えません。タイトルが無いことは、課題の条件で求められていない限り指摘しません。',
+    '- 指摘は大事なものから、多くても 10 個まで。同じ種類の誤りが何度もあるときは 1 つにまとめ、ヒントで「ほかにもある」と伝えます。',
+    '- 本文に日本語が混じっていれば、課題の条件（requirements）の指摘として必ず挙げます。',
+    '- 観点ごとの comment は日本語 1〜2 文。よかった点（strengths）は具体的に 1〜3 個、日本語で。',
+    '- 点数は観点ごとの満点を超えない整数にします。基準に照らして甘くも辛くもなく、同じ本文なら同じ点になるように採点します。',
+  ].join('\n')
+}
+
+/** 1 パラグラフの課題のシステムプロンプト（今までと同じ）。 */
+export const SYSTEM_PROMPT = scoringSystem(false)
 
 export interface ScoringInput {
   assignment: Assignment
@@ -72,24 +103,29 @@ export function buildUserPrompt(input: ScoringInput): string {
   const { assignment, draft } = input
   const words = describeRange(assignment.words, '語') ?? '指定なし'
   const sentences = describeRange(assignment.sentences, '文') ?? '指定なし'
+  // パラグラフ数は、課題に指定があるときだけ渡す（指定の無い課題のプロンプトは今までと同じ）
+  const paragraphs = describeRange(assignment.paragraphs, 'パラグラフ')
+  const tag = isMultiParagraph(assignment) ? 'text' : 'paragraph'
   return [
     '## 課題',
     `- テーマ: ${assignment.theme.trim() === '' ? '（未入力）' : assignment.theme.trim()}`,
     `- 語数の指定: ${words}`,
     `- 文数の指定: ${sentences}`,
+    ...(paragraphs === null ? [] : [`- パラグラフ数の指定: ${paragraphs}`]),
     `- 構成や表現の条件: ${assignment.conditions.trim() === '' ? '（なし）' : `\n${assignment.conditions.trim()}`}`,
     '',
     '## アプリが数えた値',
     `- 語数: ${countWords(draft)}`,
     `- 文数: ${countSentences(draft)}`,
+    ...(paragraphs === null ? [] : [`- パラグラフ数: ${countParagraphs(draft)}`]),
     '',
     '## 生徒のタイトル',
     titleLine(input.title) === '' ? '（なし）' : `<title>${titleLine(input.title)}</title>`,
     '',
     '## 生徒の本文',
-    '<paragraph>',
+    `<${tag}>`,
     draft.trim(),
-    '</paragraph>',
+    `</${tag}>`,
   ].join('\n')
 }
 

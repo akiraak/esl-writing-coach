@@ -103,7 +103,22 @@ export function createTranslationPanel(options: TranslationPanelOptions): Transl
     const title = translation?.title ?? null
     titleRow.hidden = title === null
     replace(titleRow, ...(title === null ? [] : [h('small', {}, m.title), ...pair(title)]))
-    replace(result, ...(translation?.sentences ?? []).map((s) => h('li', {}, ...pair(s))))
+    // 複数のパラグラフの下書きは、パラグラフの頭の文に切れ目と番号を出す（古い結果には番号が無いので出さない）
+    const sentences = translation?.sentences ?? []
+    const multi = new Set(sentences.map((s) => s.paragraph)).size > 1
+    replace(
+      result,
+      ...sentences.map((s, i) => {
+        const starts =
+          multi && s.paragraph !== undefined && s.paragraph !== sentences[i - 1]?.paragraph
+        return h(
+          'li',
+          starts ? { class: 'tr-para-start' } : {},
+          starts ? h('small', { class: 'tr-para' }, m.paragraph(s.paragraph ?? 0)) : null,
+          ...pair(s),
+        )
+      }),
+    )
   }
 
   button.addEventListener('click', async () => {

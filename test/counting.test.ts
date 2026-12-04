@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { countSentences, countWords, hasJapanese, splitSentences } from '../src/shared/counting.js'
+import {
+  countParagraphs,
+  countSentences,
+  countWords,
+  hasJapanese,
+  splitParagraphs,
+  splitSentences,
+  splitSentencesByParagraph,
+} from '../src/shared/counting.js'
 
 describe('countWords', () => {
   it('英単語を数える。短縮形・ハイフン・小数は 1 語', () => {
@@ -76,5 +84,41 @@ describe('hasJapanese', () => {
     assert.equal(hasJapanese('I like ラーメン.'), true)
     assert.equal(hasJapanese('とても good.'), true)
     assert.equal(hasJapanese('Café naïve — “quotes”'), false)
+  })
+})
+
+describe('パラグラフ（空行で区切る）', () => {
+  it('空行で区切った塊がパラグラフ。空白だけの行・続けた空行・CRLF も区切りになる', () => {
+    assert.equal(countParagraphs(''), 0)
+    assert.equal(countParagraphs(' \n\n '), 0)
+    assert.equal(countParagraphs('One paragraph.\nStill the same.'), 1)
+    assert.deepEqual(splitParagraphs('First.\nSame.\n\n\nSecond.\r\n \r\nThird.  \n'), [
+      'First.\nSame.',
+      'Second.',
+      'Third.',
+    ])
+    assert.equal(countParagraphs('  Indented first.\n\n  Indented second.'), 2)
+  })
+
+  it('文はパラグラフごとに数える（句点の無いパラグラフの終わりが、次のパラグラフとつながらない）', () => {
+    const text = 'Smartphones have advantages. We can call friends\n\nHowever, they waste time.'
+    assert.equal(countSentences(text), 3)
+    assert.deepEqual(splitSentencesByParagraph(text), [
+      ['Smartphones have advantages.', 'We can call friends'],
+      ['However, they waste time.'],
+    ])
+    assert.deepEqual(splitSentences(text), [
+      'Smartphones have advantages.',
+      'We can call friends',
+      'However, they waste time.',
+    ])
+  })
+
+  it('1 つのパラグラフの中の改行は、文の切れ目にしない（今までどおり）', () => {
+    assert.equal(countSentences('I agree with\nthis idea. It is good.'), 2)
+  })
+
+  it('文の無いパラグラフ（記号だけ）は入れない', () => {
+    assert.deepEqual(splitSentencesByParagraph('A.\n\n---\n\nB.'), [['A.'], ['B.']])
   })
 })

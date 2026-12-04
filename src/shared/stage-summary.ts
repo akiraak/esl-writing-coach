@@ -2,14 +2,15 @@ import { type CountRange, parseAssignment } from './assignment.js'
 import { countWords } from './counting.js'
 import { type Lang, MESSAGES } from './i18n/index.js'
 import type { CountKind } from './i18n/ja.js'
-import { countReasons } from './outline-roles.js'
+import { countReasons, readOutline } from './outline-roles.js'
 import type { Stage } from './types.js'
 
 /**
  * 編集画面の段階のタイルに出す、短い状態の行（モックの `120–150 語`・`7 行` など）。純関数。
  *
- * - 課題: 語数の指定（無ければ文数の指定、どちらも無ければ「指定なし」）
- * - アウトライン: 理由の数（`outline-roles.ts`）。理由が無ければ空でない行の数
+ * - 課題: 語数の指定（無ければ文数の指定、それも無ければパラグラフ数の指定、どれも無ければ「指定なし」）
+ * - アウトライン: 役割「S」を付けた理由の数（`outline-roles.ts`）。複数のパラグラフの文章（`multi`）では「P」を付けたパラグラフの数。
+ *   どちらも 0 なら空でない行の数
  * - 下書き: 語数（`counting.ts`）
  * - 中身が空なら「未着手」
  *
@@ -43,7 +44,8 @@ export function describeCountRange(range: CountRange, kind: CountKind, lang: Lan
   return null
 }
 
-export function summarizeStage(stage: Stage, text: string, lang: Lang): string {
+/** @param multi 複数のパラグラフの文章か（課題のパラグラフ数が 2 以上。アウトラインの行だけが変わる） */
+export function summarizeStage(stage: Stage, text: string, lang: Lang, multi = false): string {
   const m = MESSAGES[lang]
   if (text.trim() === '') return m.summary.notStarted
   switch (stage) {
@@ -52,11 +54,15 @@ export function summarizeStage(stage: Stage, text: string, lang: Lang): string {
       return (
         describeCountRange(a.words, 'words', lang) ??
         describeCountRange(a.sentences, 'sentences', lang) ??
+        describeCountRange(a.paragraphs, 'paragraphs', lang) ??
         m.counts.none
       )
     }
     case 'outline': {
-      const reasons = countReasons(text)
+      // 数えるのは役割を付けた項目（`P`・`S`）。まだ付けていなければ行の数
+      const paragraphs = multi ? readOutline(text, true).paragraphs.length : 0
+      if (paragraphs > 0) return m.summary.paragraphs(paragraphs)
+      const reasons = multi ? 0 : countReasons(text)
       return reasons > 0 ? m.summary.reasons(reasons) : m.summary.items(countLines(text))
     }
     case 'draft':

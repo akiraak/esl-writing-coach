@@ -70,6 +70,8 @@ export interface SavedOutlineReview {
   /** 出したときの課題のテーマと条件・アウトライン。 */
   theme: string
   conditions: string
+  /** 出したときの課題のパラグラフ数の指定（課題の書式の `2`・`4-5`。指定なし・古い結果は無い = 空文字として比べる）。 */
+  paragraphs?: string
   outline: string
   review: OutlineReview
   createdAt: string
@@ -113,12 +115,18 @@ export function isIdeasStale(saved: SavedIdeas, theme: string, conditions: strin
   return saved.theme !== theme.trim() || saved.conditions !== conditions
 }
 
-/** アウトラインの指摘のあとで、アウトライン・課題のテーマか条件を変えたか。 */
+/** アウトラインの指摘のあとで、アウトライン・課題のテーマか条件・パラグラフ数の指定を変えたか。 */
 export function isOutlineReviewStale(
   saved: SavedOutlineReview,
   theme: string,
   conditions: string,
   outline: string,
+  paragraphs = '',
 ): boolean {
-  return saved.outline !== outline || saved.theme !== theme || saved.conditions !== conditions
+  return (
+    saved.outline !== outline ||
+    saved.theme !== theme ||
+    saved.conditions !== conditions ||
+    (saved.paragraphs ?? '') !== paragraphs
+  )
 }

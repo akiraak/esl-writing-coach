@@ -1,6 +1,7 @@
-import type { Assignment } from '../../shared/assignment.js'
+import { type Assignment, isMultiParagraph } from '../../shared/assignment.js'
 import { checkOutline } from '../../shared/outline-checks.js'
 import { outlinePrompt } from '../../shared/outline-prompts.js'
+import { MARKS, ROLE_MARK } from '../../shared/outline-roles.js'
 import { h, replace } from '../dom.js'
 import { getLang, t } from '../i18n.js'
 import { mountMap } from '../map.js'
@@ -9,11 +10,13 @@ import { assignmentBrief } from './brief.js'
 
 /**
  * STEP 2 アウトライン: マインドマップの上でアイデアを出しながら骨組みを作る（`outline.txt`。正は字下げのテキスト、図はその見え方）。
- * 中心 = 意見（topic sentence の元）、子 = 理由、孫 = 例・詳細、最後に結論（`CLAUDE.md` の「書く流れ」）。
+ * **構成の役割は、項目に自分で付ける**（P = パラグラフ / TS / S / D / CS。マップの「役割」か Alt+1〜5。番号だけ自動。
+ * 役割の無い項目はメモで、構成に数えない。`docs/plans/archive/manual-outline-roles.md`）。
+ * 複数のパラグラフの文章（課題のパラグラフ数が 2 以上）では、中心 = 課題のテーマ（本文には入らない。`docs/plans/archive/multi-paragraph-essay.md`）。
  *
  * 上に課題のテーマと条件の帯（アイデアの段階をなくしたので、ここで条件を見ながら考える）。
  * マップの上に、選んでいる項目に合わせた問い（この項目に書くこと・次にすること。AI なし。`src/shared/outline-prompts.ts`）。
- * 早見の下に型のチェック（意見・理由の数・例・結論。AI なし。`src/shared/outline-checks.ts`）を出し、マップを直すたびに更新する。
+ * 早見（役割の印と名前）の下に型のチェック（意見・理由の数・例・結論。AI なし。`src/shared/outline-checks.ts`）を出し、マップを直すたびに更新する。
  */
 
 export interface OutlineViewOptions {
@@ -29,11 +32,12 @@ export function renderOutlineView(container: HTMLElement, options: OutlineViewOp
   // 型のチェック（AI なし。マップを直すたびに更新する）
   const m = t().outline
   const lang = getLang()
+  const multi = isMultiParagraph(options.assignment)
   const checks = h('ul', { class: 'outline-checks', 'aria-label': m.checks })
   const renderChecks = (text: string) =>
     replace(
       checks,
-      ...checkOutline(text, lang).map((c) =>
+      ...checkOutline(text, lang, options.assignment.paragraphs).map((c) =>
         h(
           'li',
           { class: c.ok ? 'ok' : 'ng', title: c.ok ? '' : c.detail },
@@ -47,11 +51,21 @@ export function renderOutlineView(container: HTMLElement, options: OutlineViewOp
   // 選んでいる項目に合わせた問い（マップが選択・描き直しのたびに知らせる）
   const prompt = h('div', { class: 'outline-prompt', 'aria-live': 'polite' })
   const renderPrompt = (text: string, line: number) => {
-    const p = outlinePrompt(text, line, lang)
-    prompt.className = `outline-prompt ${p.role ?? 'none'}`
+    const p = outlinePrompt(text, line, lang, multi)
+    const roles = p.generic ? m.rolesGeneric : m.roles
+    // 頭に出す名前: 構成の役割・パラグラフ・メモ（仮の中心・空のマップは出さない）
+    const name =
+      p.mark === null
+        ? null
+        : p.mark === 'memo'
+          ? m.memoRole
+          : p.mark === 'paragraph'
+            ? m.paragraphRole
+            : roles[p.mark]
+    prompt.className = `outline-prompt ${p.role ?? p.mark ?? 'none'}`
     replace(
       prompt,
-      p.role === null ? null : h('b', { class: 'outline-prompt-role' }, m.roles[p.role]),
+      name === null ? null : h('b', { class: 'outline-prompt-role' }, name),
       h('span', { class: 'outline-prompt-write' }, p.write),
       p.next === null
         ? null
@@ -72,10 +86,17 @@ export function renderOutlineView(container: HTMLElement, options: OutlineViewOp
       h(
         'div',
         { class: 'outline-legend' },
-        h('span', {}, h('b', {}, m.legend.center), ` ${m.legend.centerRole}`),
-        h('span', {}, h('b', {}, m.legend.child), ` ${m.legend.childRole}`),
-        h('span', {}, h('b', {}, m.legend.grandchild), ` ${m.legend.grandchildRole}`),
-        h('span', {}, h('b', {}, m.legend.last), ` ${m.legend.lastRole}`),
+        h('span', {}, h('b', {}, m.legend.intro), ` ${m.legend.how}`),
+        // 1 パラグラフの課題では P は要らないので出さない
+        ...MARKS.filter((mark) => multi || mark !== 'paragraph').map((mark) =>
+          h(
+            'span',
+            {},
+            h('b', {}, ROLE_MARK[mark]),
+            ` ${mark === 'paragraph' ? m.paragraphRole : (multi ? m.rolesGeneric : m.roles)[mark]}`,
+          ),
+        ),
+        h('span', {}, h('b', {}, m.legend.none), ` ${m.legend.noneText}`),
       ),
       checks,
       prompt,
@@ -84,8 +105,14 @@ export function renderOutlineView(container: HTMLElement, options: OutlineViewOp
   )
   const map = mountMap(host, {
     text: options.editor.text,
-    title: options.assignment.theme === '' ? m.centerTitle : options.assignment.theme,
-    centerPlaceholder: m.centerPlaceholder,
+    title:
+      options.assignment.theme !== ''
+        ? options.assignment.theme
+        : multi
+          ? m.centerTitleMulti
+          : m.centerTitle,
+    centerPlaceholder: multi ? m.firstParagraphPlaceholder : m.centerPlaceholder,
+    multiRoot: multi,
     onChange: (text) => {
       options.editor.update(text)
       renderChecks(text)

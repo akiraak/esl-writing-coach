@@ -1,3 +1,4 @@
+import { splitParagraphs } from './counting.js'
 import { titleLine } from './export.js'
 
 /**
@@ -30,11 +31,8 @@ export function hasTitleGap(doc: SubmissionDocument): boolean {
 }
 
 export function paragraphsOf(draft: string): string[] {
-  return draft
-    .replace(/\r\n?/g, '\n')
-    .split(/\n\s*\n/)
-    .map((block) => block.replace(/\s*\n\s*/g, ' ').trim())
-    .filter((block) => block !== '')
+  // 切り方は下書きのパラグラフ数の数え方と同じ（`counting.ts`）
+  return splitParagraphs(draft).map((block) => block.replace(/\s*\n\s*/g, ' ').trim())
 }
 
 export function documentOf(input: DocumentInput): SubmissionDocument {

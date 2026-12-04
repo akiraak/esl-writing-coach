@@ -30,7 +30,7 @@ describe('summarizeStage', () => {
 
   it('アウトラインは理由の数（無ければ行）、下書きは語数', () => {
     assert.equal(
-      summarizeStage('outline', '意見\n  理由1\n    例\n  理由2\n  結論\n', 'ja'),
+      summarizeStage('outline', 'TS: 意見\n  S: 理由1\n    D: 例\n  S: 理由2\n  CS: 結論\n', 'ja'),
       '理由 2',
     )
     assert.equal(summarizeStage('outline', '意見だけ\n', 'ja'), '1 項目')
@@ -55,8 +55,35 @@ describe('英語の UI', () => {
   it('summarizeStage', () => {
     assert.equal(summarizeStage('draft', '', 'en'), 'Not started')
     assert.equal(summarizeStage('assignment', '# T\n\n- 語数:\n- 文数:\n', 'en'), 'No limit')
-    assert.equal(summarizeStage('outline', '意見\n  理由1\n    例\n  理由2\n', 'en'), '2 reasons')
+    assert.equal(
+      summarizeStage('outline', 'TS: 意見\n  S: 理由1\n    D: 例\n  S: 理由2\n', 'en'),
+      '2 reasons',
+    )
     assert.equal(summarizeStage('outline', '意見だけ\n', 'en'), '1 item')
     assert.equal(summarizeStage('draft', 'Hello.', 'en'), '1 word')
+  })
+})
+
+describe('複数のパラグラフの文章', () => {
+  it('課題は語数・文数の指定が無ければパラグラフ数', () => {
+    assert.equal(
+      summarizeStage('assignment', '# T\n\n- 語数:\n- 文数:\n- パラグラフ数: 2\n', 'ja'),
+      '2 パラグラフ',
+    )
+    assert.equal(
+      summarizeStage('assignment', '# T\n\n- 語数: 200-\n- 文数:\n- パラグラフ数: 2\n', 'ja'),
+      '200 語以上',
+    )
+  })
+
+  it('アウトラインはパラグラフの数（1 パラグラフの形式では今までどおり理由の数）', () => {
+    const text = 'P: A\n\tTS: t\n\tS: s\nP: B\n\tTS: t\n'
+    assert.equal(summarizeStage('outline', text, 'ja', true), 'パラグラフ 2')
+    assert.equal(summarizeStage('outline', text, 'en', true), '2 paragraphs')
+    assert.equal(summarizeStage('outline', 'P: A\n', 'en', true), '1 paragraph')
+    assert.equal(summarizeStage('outline', 'TS: 意見\n  S: 理由1\n  S: 理由2\n', 'ja'), '理由 2')
+    // 役割をまだ付けていなければ、行の数
+    assert.equal(summarizeStage('outline', 'A\n\tx\n', 'ja', true), '2 項目')
+    assert.equal(summarizeStage('outline', '意見\n  理由1\n  理由2\n', 'ja'), '3 項目')
   })
 })

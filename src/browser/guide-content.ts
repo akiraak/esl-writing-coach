@@ -1,5 +1,13 @@
 import { countSentences, countWords } from '../shared/counting.js'
-import { FLOW, MODEL, PHRASES, STRUCTURE } from '../shared/guide.js'
+import {
+  FLOW,
+  MODEL,
+  MULTI_INTRO,
+  MULTI_PARTS,
+  MULTI_POINTS,
+  PHRASES,
+  STRUCTURE,
+} from '../shared/guide.js'
 import { outlineRoles } from '../shared/outline-roles.js'
 import type { GuideTabKey } from '../shared/side-pane.js'
 import { h, replace } from './dom.js'
@@ -53,6 +61,32 @@ function structureBody(): HTMLElement {
       ),
     ),
     h('div', { class: 'flow' }, h('span', { class: 'flow-label' }, t().guide.flow), ...flow),
+    // 複数のパラグラフの文章（課題のパラグラフ数が 2 以上）
+    h('h3', { class: 'gsub' }, t().guide.multiTitle),
+    h('p', { class: 'multi-intro' }, MULTI_INTRO[getLang()]),
+    h(
+      'div',
+      { class: 'parts' },
+      ...MULTI_PARTS.map((part) =>
+        h(
+          'div',
+          { class: `part p-${ROLE_KEY[part.role]}` },
+          h(
+            'h3',
+            {},
+            h('code', { class: 'part-tag' }, part.tag),
+            part.name,
+            h('small', { lang: 'ja' }, part.ja),
+          ),
+          h('p', {}, part.description[getLang()]),
+        ),
+      ),
+    ),
+    h(
+      'ul',
+      { class: 'points multi-points' },
+      ...MULTI_POINTS.map((p) => h('li', {}, p[getLang()])),
+    ),
   )
 }
 

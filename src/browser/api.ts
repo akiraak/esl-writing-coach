@@ -157,12 +157,15 @@ export async function reviewOutline(
   theme: string,
   conditions: string,
   outline: string,
+  /** 課題のパラグラフ数の指定（課題の書式の `2`・`4-5`。無ければ空文字）。 */
+  paragraphs: string,
 ): Promise<OutlineReview> {
   return (
     await request<{ review: OutlineReview }>('POST', '/api/ai/outline', {
       id,
       theme,
       conditions,
+      paragraphs,
       outline,
     })
   ).review

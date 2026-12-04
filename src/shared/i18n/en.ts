@@ -1,8 +1,13 @@
 import type { CountKind, Messages } from './ja.js'
 
+const ONE: Readonly<Record<CountKind, string>> = {
+  words: 'word',
+  sentences: 'sentence',
+  paragraphs: 'paragraph',
+}
+
 /** `1 word` / `2 words`。 */
-const unit = (n: number, kind: CountKind) =>
-  n === 1 ? (kind === 'words' ? 'word' : 'sentence') : kind
+const unit = (n: number, kind: CountKind) => (n === 1 ? ONE[kind] : kind)
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** 画面の文字（英語）。形は `ja.ts` と同じ。 */
@@ -72,7 +77,7 @@ export const en: Messages = {
   },
 
   counts: {
-    label: { words: 'Words', sentences: 'Sentences' },
+    label: { words: 'Words', sentences: 'Sentences', paragraphs: 'Paragraphs' },
     unit,
     count: (n: number, kind: CountKind) => `${n} ${unit(n, kind)}`,
     between: (min: number, max: number, kind: CountKind) => `${min}–${max} ${kind}`,
@@ -87,6 +92,7 @@ export const en: Messages = {
   summary: {
     notStarted: 'Not started',
     reasons: (n: number) => plural(n, 'reason', 'reasons'),
+    paragraphs: (n: number) => plural(n, 'paragraph', 'paragraphs'),
     items: (n: number) => plural(n, 'item', 'items'),
   },
 
@@ -121,9 +127,11 @@ export const en: Messages = {
   assignment: {
     theme: 'Topic',
     themeHint: 'A topic (question) you choose. English or Japanese is fine.',
-    counts: 'Word and sentence counts',
+    counts: 'Word, sentence and paragraph counts',
     countsHint:
       'Minimum to maximum. You can fill in just one. For "about 150 words", enter a range such as 140 to 160.',
+    paragraphsHint:
+      'With 2 or more paragraphs, the piece is treated as a multi-paragraph text (the paragraphs go at the top level of the outline). Leave it empty for a single paragraph.',
     min: (label: string) => `${label}: minimum`,
     max: (label: string) => `${label}: maximum`,
     reversed: 'The minimum is larger than the maximum',
@@ -143,56 +151,118 @@ export const en: Messages = {
 
   outline: {
     roles: { topic: 'Opinion', reason: 'Reason', example: 'Example', conclusion: 'Conclusion' },
+    rolesGeneric: {
+      topic: 'Topic sentence',
+      reason: 'Support',
+      example: 'Detail / example',
+      conclusion: 'Conclusion',
+    },
+    paragraphRole: 'Paragraph',
+    memoRole: 'Note',
     legend: {
-      center: 'Center',
-      centerRole: 'Opinion (basis of the topic sentence)',
-      child: 'Child',
-      childRole: 'Reason',
-      grandchild: 'Grandchild',
-      grandchildRole: 'Example / detail',
-      last: 'Last',
-      lastRole: 'Conclusion',
+      intro: 'You set the roles',
+      how: 'Select an item, then use "Role" below or Alt+1–5 (numbers are automatic)',
+      none: 'No role',
+      noneText: 'Note (not part of the structure)',
     },
     checks: 'Structure check',
     next: 'Next → ',
     centerTitle: 'Opinion',
     centerPlaceholder: 'Opinion (basis of the topic sentence)',
+    centerTitleMulti: 'Topic',
+    firstParagraphPlaceholder: 'Name of the first paragraph (e.g. Advantages)',
   },
 
   outlineChecks: {
-    oneTopic: 'One opinion (center)',
-    noTopic: 'Write your opinion in the center.',
-    manyTopics: (n: number) =>
-      `There are ${n} opinions (several lines with no indent). Combine them into one.`,
+    oneTopic: 'One opinion (TS)',
+    noTopic: 'Give the item with your opinion the role "TS".',
+    manyTopics: (n: number) => `There are ${n} opinions (TS). Combine them into one.`,
     reasons: (min: number, max: number) => `${min}–${max} reasons`,
     fewReasons: (n: number) =>
-      `${plural(n, 'reason', 'reasons')} so far. Add reasons as children of the center.`,
+      `${plural(n, 'reason', 'reasons')} so far. Add reasons and give them the role "S".`,
     manyReasons: (n: number) =>
       `${plural(n, 'reason', 'reasons')}. Keep the most convincing ones (follow the assignment if it says how many).`,
     examples: 'An example for every reason',
-    noReasons: 'After writing a reason, add an example or detail as its child.',
+    noReasons:
+      'After writing a reason (S), add an example or detail (D) right after it (as a child or next to it).',
     bareReasons: (list: string) => `Reasons without an example: ${list}`,
     conclusion: 'Conclusion',
-    noConclusion: 'Add "Conclusion: …" as the last child of the center.',
+    noConclusion: 'Add the conclusion and give it the role "CS".',
+    multi: {
+      count: (wanted: string) => `Number of paragraphs (assignment: ${wanted})`,
+      tooFew: (n: number) =>
+        `${plural(n, 'paragraph', 'paragraphs')} so far. Add an item for each paragraph and give it the role "P".`,
+      tooMany: (n: number) =>
+        `${plural(n, 'paragraph', 'paragraphs')}. That is more than the assignment asks for.`,
+      noParagraphs: 'Start by writing an item for a paragraph and giving it the role "P".',
+      topics: 'A topic sentence in every paragraph',
+      noTopic: (list: string) =>
+        `Paragraphs without a topic sentence: ${list} (give an item under the paragraph the role "TS")`,
+      supports: (min: number, max: number) => `${min}–${max} supports in every paragraph`,
+      badSupports: (list: string) => `Number of supports: ${list}`,
+      supportCount: (paragraph: string, n: number) => `${paragraph} has ${n}`,
+      details: 'A detail or example for every support',
+      noSupports:
+        'After writing a support (S), add a detail or example (D) right after it (as a child or next to it).',
+      bareSupports: (list: string) => `Supports without a detail: ${list}`,
+      conclusion: 'A conclusion in the last paragraph',
+      noConclusion: 'Add the conclusion under the last paragraph and give it the role "CS".',
+      paragraph: (n: number, name: string) =>
+        name === '' ? `Paragraph ${n}` : `Paragraph ${n} (${name})`,
+      inParagraph: (n: number, label: string) => `Paragraph ${n}: ${label}`,
+    },
   },
 
   outlinePrompts: {
-    write: {
-      topic: 'Your answer to the topic (for or against) in one sentence',
-      reason: 'A short reason that supports your opinion (why do you think so?)',
-      example: 'A concrete example for the reason (experience, numbers, a scene)',
-      conclusion: 'Restate your opinion in other words (no new reasons)',
+    memo: {
+      write: 'Note (no role; not part of the structure)',
+      next: 'To make it part of the structure, set a role ("Role" below or Alt+1–5)',
     },
-    empty: 'Start by writing your answer to the topic (for or against) in the center',
-    manyTopics: (n: number) => `There are ${n} opinions (items with no indent)`,
-    mergeTopics: 'Keep one opinion and move the others under it as reasons or examples',
-    addReason: 'Why do you think so? Add a reason as a child (Tab)',
-    addConclusion: 'Once you have your reasons, add "Conclusion: …" as the last child',
-    checkTopic: 'Does your opinion clearly answer the topic question?',
-    addSiblingReason: 'Add other reasons as siblings (Enter)',
-    addExample: 'For example? Add an experience, numbers or a scene as a child (Tab)',
     moreConcrete: 'Can you be more specific? (when, where, who, how much)',
     toDraft: 'When it is ready, go to "STEP 3 Draft & revise"',
+    opinion: {
+      write: {
+        topic: 'Your answer to the topic (for or against) in one sentence',
+        reason: 'A short reason that supports your opinion (why do you think so?)',
+        example: 'A concrete example for the reason (experience, numbers, a scene)',
+        conclusion: 'Restate your opinion in other words (no new reasons)',
+      },
+      empty: 'Start by writing your opinion (your answer to the topic) and giving it the role "TS"',
+      overall: 'The whole outline (only items with a role are part of the structure)',
+      addTopic: 'Give the item with your opinion the role "TS"',
+      addSupport: 'Why do you think so? Add reasons and give them the role "S" (two or three)',
+      addDetail:
+        'For example? Add an example right after the reason (as a child or next to it) and give it the role "D"',
+      addConclusion: 'Once you have your reasons, add the conclusion and give it the role "CS"',
+      checkTopic: 'Does your opinion clearly answer the topic question?',
+      moreSupports: 'Add the other reasons and give them the role "S"',
+    },
+    generic: {
+      write: {
+        topic: 'What this paragraph says (the topic sentence) in one sentence',
+        reason: 'A short point that supports the topic sentence (a support)',
+        example: 'A concrete example or detail for the support (experience, numbers, a scene)',
+        conclusion: 'One sentence that sums up the whole text (no new points)',
+      },
+      empty:
+        'Start by writing the name of a paragraph (e.g. Advantages) and giving it the role "P"',
+      center: (n: number) =>
+        n === 0
+          ? 'There are no paragraphs yet'
+          : `There ${n === 1 ? 'is' : 'are'} ${plural(n, 'paragraph', 'paragraphs')}`,
+      addParagraph: 'Add an item for a paragraph and give it the role "P"',
+      paragraph: 'Name of the paragraph (what this paragraph is about)',
+      addTopic: 'Add the topic sentence under this paragraph and give it the role "TS"',
+      addSupport:
+        'Add points that support the topic sentence and give them the role "S" (two or three)',
+      addDetail:
+        'Add a detail or example right after the support (as a child or next to it) and give it the role "D"',
+      addConclusion: 'Add the conclusion under the last paragraph and give it the role "CS"',
+      moreOrDraft:
+        'To add a paragraph, add an item and give it "P". When everything is ready, go to "STEP 3 Draft & revise"',
+      checkTopic: 'Does the topic sentence clearly show what this paragraph says?',
+      moreSupports: 'Add the other supports in the same way (two or three)',
+    },
   },
 
   map: {
@@ -215,7 +285,12 @@ export const en: Messages = {
     redoTip: 'Redo (Ctrl+Shift+Z)',
     zoomOutTip: 'Zoom out (Ctrl+-)',
     zoomInTip: 'Zoom in (Ctrl++)',
-    hint: 'Tab: child / Enter: sibling / Space: rename / Delete: delete / Alt+arrows, drag: move / Ctrl+↑↓: fold / Ctrl+C, X, V: copy a branch',
+    role: 'Role',
+    roleTip: (name: string, key: string) =>
+      `Set the role of this item to "${name}" (${key}; press again to clear)`,
+    roleNone: 'Note',
+    roleNoneTip: 'Clear the role and make it a note (not part of the structure; Alt+0)',
+    hint: 'Tab: child / Enter: sibling / Space: rename / Delete: delete / Alt+1–5: role (Alt+0: clear) / Alt+arrows, drag: move / Ctrl+↑↓: fold / Ctrl+C, X, V: copy a branch',
   },
 
   draft: {
@@ -224,12 +299,15 @@ export const en: Messages = {
     titleLabel: 'Title (English)',
     titleTip: 'Title (shown centered in the submission file; not counted in words or sentences)',
     bodyLabel: 'Draft text (English)',
+    multiPlaceholder: 'Leave a blank line between paragraphs',
     openOutline: 'Show the outline',
     closeOutline: 'Hide the outline to widen the text area',
     outline: 'Outline',
     readOnly: 'read-only',
     outlineLabel: 'Outline (read-only)',
     noOutline: 'No outline yet.',
+    noRoles:
+      'No items have a role yet. Set roles (TS / S / D / CS) on items in STEP 2 and they will be listed here.',
     toOutline: 'Make one in STEP 2',
   },
 
@@ -316,7 +394,7 @@ export const en: Messages = {
       'Checks how the opinion, reasons, examples and conclusion connect, and gives hints on what to fix (no rewritten items).',
     reviewStale:
       'This feedback is from before you changed the outline or assignment. You can ask again.',
-    reviewSends: 'topic, requirements, outline',
+    reviewSends: 'topic, requirements, number of paragraphs, outline',
   },
 
   questions: {
@@ -356,6 +434,7 @@ export const en: Messages = {
     none: 'Not translated yet.',
     missing: '(No translation. Please translate again.)',
     title: 'Title',
+    paragraph: (n: number) => `Paragraph ${n}`,
     failed: (message: string) => `Could not translate: ${message}`,
     loadFailed: (message: string) => `Could not load the translation: ${message}`,
     sends: 'draft, title',
@@ -397,6 +476,7 @@ export const en: Messages = {
       phrases: { label: 'Useful phrases', short: 'Phrases' },
     },
     flow: 'Order:',
+    multiTitle: 'Texts with several paragraphs',
     stats: (words: number, sentences: number) =>
       `${plural(words, 'word', 'words')} · ${plural(sentences, 'sentence', 'sentences')}`,
     modelOutline: 'Outline of this model paragraph (an example for STEP 2)',

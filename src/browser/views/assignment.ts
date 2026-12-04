@@ -11,7 +11,7 @@ import { t } from '../i18n.js'
 import type { StageEditor } from '../stage-editor.js'
 
 /**
- * STEP 1 課題: テーマ・語数／文数の指定・構成や表現の条件（書式は `src/shared/assignment.ts`）。
+ * STEP 1 課題: テーマ・語数／文数／パラグラフ数の指定・構成や表現の条件（書式は `src/shared/assignment.ts`）。
  * 打つたびに本文を組み直して自動保存に渡す。
  */
 
@@ -73,10 +73,12 @@ export function renderAssignmentView(container: HTMLElement, options: Assignment
       theme: theme.value,
       words: words.read(),
       sentences: sentences.read(),
+      paragraphs: paragraphs.read(),
       conditions: conditions.value,
     }
     words.showWarning(value.words)
     sentences.showWarning(value.sentences)
+    paragraphs.showWarning(value.paragraphs)
     options.onThemeChange(value.theme.trim())
     options.editor.update(serializeAssignment(value))
   }
@@ -91,6 +93,7 @@ export function renderAssignmentView(container: HTMLElement, options: Assignment
   })
   const words = rangeInputs('words', initial.words, onInput)
   const sentences = rangeInputs('sentences', initial.sentences, onInput)
+  const paragraphs = rangeInputs('paragraphs', initial.paragraphs, onInput)
   const conditions = h('textarea', {
     class: 'conditions-input',
     rows: 8,
@@ -101,6 +104,7 @@ export function renderAssignmentView(container: HTMLElement, options: Assignment
   conditions.value = initial.conditions
   words.showWarning(initial.words)
   sentences.showWarning(initial.sentences)
+  paragraphs.showWarning(initial.paragraphs)
 
   replace(
     container,
@@ -120,7 +124,9 @@ export function renderAssignmentView(container: HTMLElement, options: Assignment
         h('label', { class: 'field-label' }, t().assignment.counts),
         words.row,
         sentences.row,
+        paragraphs.row,
         h('p', { class: 'hint' }, t().assignment.countsHint),
+        h('p', { class: 'hint' }, t().assignment.paragraphsHint),
       ),
       h(
         'section',

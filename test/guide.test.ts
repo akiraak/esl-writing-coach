@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { countSentences, countWords, hasJapanese } from '../src/shared/counting.js'
-import { FLOW, MODEL, PHRASES, STRUCTURE } from '../src/shared/guide.js'
-import { outlineRoles } from '../src/shared/outline-roles.js'
+import {
+  FLOW,
+  MODEL,
+  MULTI_INTRO,
+  MULTI_PARTS,
+  MULTI_POINTS,
+  PHRASES,
+  STRUCTURE,
+} from '../src/shared/guide.js'
+import { outlineRoles, readOutline } from '../src/shared/outline-roles.js'
 
 /** 学習ガイドの中身の食い違いを防ぐ。 */
 
@@ -48,11 +56,28 @@ describe('学習ガイドの中身', () => {
       ...STRUCTURE.map((p) => p.description),
       ...MODEL.points,
       ...PHRASES.map((g) => g.title),
+      MULTI_INTRO,
+      ...MULTI_PARTS.map((p) => p.description),
+      ...MULTI_POINTS,
     ]
     for (const text of texts) {
       assert.notEqual(text.en.trim(), '', text.ja)
       assert.notEqual(text.ja.trim(), '', text.en)
       assert.equal(hasJapanese(text.en), false, text.en)
     }
+  })
+
+  it('複数のパラグラフの文章の解説: 4 役割を型の順に。タグはアウトラインがその役割として読む', () => {
+    assert.deepEqual(
+      MULTI_PARTS.map((p) => p.role),
+      ['topic', 'reason', 'example', 'conclusion'],
+    )
+    // 番号つきのタグ（S1・D1）も、`:` を付ければ役割の印として読む
+    const outline = ['P: Paragraph', ...MULTI_PARTS.map((p) => `\t${p.tag}: x`)].join('\n')
+    const [paragraph] = readOutline(outline, true).paragraphs
+    assert.deepEqual(
+      paragraph?.items.map((i) => i.role),
+      MULTI_PARTS.map((p) => p.role),
+    )
   })
 })

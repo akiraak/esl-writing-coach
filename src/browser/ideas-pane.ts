@@ -1,4 +1,4 @@
-import type { Assignment } from '../shared/assignment.js'
+import { type Assignment, formatRange } from '../shared/assignment.js'
 import {
   type AiKind,
   type AiQuestion,
@@ -265,19 +265,23 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
       ),
   )
   review.button.addEventListener('click', () => {
-    const { theme, conditions } = options.assignment()
+    const assignment = options.assignment()
+    const { theme, conditions } = assignment
+    const paragraphs = formatRange(assignment.paragraphs)
     const outline = options.outline()
     review.start(async () => ({
       theme,
       conditions,
+      paragraphs,
       outline,
-      review: await reviewOutline(id, theme, conditions, outline),
+      review: await reviewOutline(id, theme, conditions, outline, paragraphs),
       createdAt: now(),
     }))
   })
 
   function sync(): void {
-    const { theme: rawTheme, conditions } = options.assignment()
+    const assignment = options.assignment()
+    const { theme: rawTheme, conditions } = assignment
     const theme = rawTheme.trim()
     replace(currentTheme, theme === '' ? m.noTheme : m.theme(theme))
     currentTheme.classList.toggle('empty', theme === '')
@@ -301,7 +305,13 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
     const reviewOld =
       savedReview !== null &&
       !review.busy &&
-      isOutlineReviewStale(savedReview, rawTheme, conditions, outline)
+      isOutlineReviewStale(
+        savedReview,
+        rawTheme,
+        conditions,
+        outline,
+        formatRange(assignment.paragraphs),
+      )
     replace(reviewStale, reviewOld ? m.reviewStale : '')
     review.setStale(reviewOld)
   }

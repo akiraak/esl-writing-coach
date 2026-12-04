@@ -232,6 +232,7 @@ html[lang='en'] .range-label { width: 5.5rem; }
 .outline-prompt-write { color: var(--ink); font-weight: 600; }
 .outline-prompt-next { color: var(--soft); }
 .outline-prompt-next-label { color: var(--faint); }
+.outline-prompt.memo .outline-prompt-role { background: var(--line-soft); color: var(--soft); }
 .outline-prompt.topic { border-left-color: var(--ts); } .outline-prompt.topic .outline-prompt-role { background: var(--ts-bg); color: var(--ts); }
 .outline-prompt.reason { border-left-color: var(--rs); } .outline-prompt.reason .outline-prompt-role { background: var(--rs-bg); color: var(--rs); }
 .outline-prompt.example { border-left-color: var(--ex); } .outline-prompt.example .outline-prompt-role { background: var(--ex-bg); color: var(--ex); }
@@ -277,10 +278,33 @@ html[lang='en'] .range-label { width: 5.5rem; }
 .map-act:hover:not(:disabled) { background: var(--brand-soft); }
 .map-act:disabled { opacity: .4; cursor: default; }
 .map-hint { margin-left: auto; font-size: 11px; color: var(--faint); }
+/* 役割のバッジ（付けた役割だけ。役割の無い項目 = メモは薄い字）と、役割を選ぶボタン */
+.map-role { font-size: .72em; font-weight: 700; fill: #fff; }
+.map-role-box { stroke: none; }
+.map-node.r-p .map-role-box { fill: var(--brand); }
+.map-node.r-ts .map-role-box { fill: var(--ts); } .map-node.r-rs .map-role-box { fill: var(--rs); }
+.map-node.r-ex .map-role-box { fill: var(--ex); } .map-node.r-cs .map-role-box { fill: var(--cs); }
+.map-node.r-p .map-label { font-weight: 700; }
+.map-node.memo .map-label { fill: var(--soft); }
+.map-node.memo .map-box { stroke-dasharray: 2 3; }
+.map-roles { display: inline-flex; align-items: center; gap: .3rem; margin-left: .5rem; padding-left: .7rem; border-left: 1px solid var(--line); }
+.map-roles-label { font-size: 11px; color: var(--soft); }
+.map-role-act { font-weight: 700; }
+.map-role-act.r-p { color: var(--brand); }
+.map-role-act.r-p.marked { background: var(--brand); color: #fff; border-color: var(--brand); }
+.map-role-act.r-ts { color: var(--ts); } .map-role-act.r-rs { color: var(--rs); }
+.map-role-act.r-ex { color: var(--ex); } .map-role-act.r-cs { color: var(--cs); }
+.map-role-act[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.map-role-act.r-ts.marked { background: var(--ts); color: #fff; border-color: var(--ts); }
+.map-role-act.r-rs.marked { background: var(--rs); color: #fff; border-color: var(--rs); }
+.map-role-act.r-ex.marked { background: var(--ex); color: #fff; border-color: var(--ex); }
+.map-role-act.r-cs.marked { background: var(--cs); color: #fff; border-color: var(--cs); }
 
 /* --- STEP 3 下書き・推敲（決定版のモックの .meters / .work / .struct） ------- */
 .draft { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .8rem; }
 .meters { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+/* 課題にパラグラフ数の指定があるとき（3 つ目のメーター） */
+.meters.three { grid-template-columns: 1fr 1fr 1fr; }
 .meter { background: var(--card); border-radius: 12px; padding: .6rem .9rem .9rem; box-shadow: var(--shadow); }
 .meter .lab { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--soft); }
 .meter .lab b { font-size: 18px; color: var(--ink); margin-right: .2rem; }
@@ -366,6 +390,10 @@ html[lang='en'] .range-label { width: 5.5rem; }
 .n-rs { background: var(--rs-bg); color: #356b3f; border-left: 4px solid var(--rs); }
 .n-ex { background: var(--ex-bg); color: #8a5418; border-left: 4px solid var(--ex); }
 .n-cs { background: var(--cs-bg); color: #64407d; border-left: 4px solid var(--cs); }
+/* パラグラフの見出し（複数のパラグラフの文章・タグで書いたアウトライン） */
+.n-para { padding: .15rem .1rem; margin: .7rem 0 .3rem; border-bottom: 1px solid var(--line); color: var(--ink); font-weight: 600; border-radius: 0; }
+.n-para:first-of-type { margin-top: 0; }
+.n-para small { color: var(--soft); }
 
 /* --- 右ペイン（AI）と学習ガイドの引き出し（docs/plans/archive/right-pane-layout.md） --- */
 .side { background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
@@ -383,6 +411,9 @@ html[lang='en'] .range-label { width: 5.5rem; }
 .tr-en { margin: 0; font-family: var(--serif); font-size: 14px; line-height: 1.5; color: var(--soft); }
 .tr-ja { margin: .15rem 0 0; font-size: 13.5px; line-height: 1.7; color: var(--ink); }
 .tr-ja.muted { color: var(--faint); font-size: 12px; }
+/* 複数のパラグラフの下書き: パラグラフの頭の文の上に切れ目と番号 */
+.tr-para-start:not(:first-child) { border-top: 1px solid var(--line); padding-top: .65rem; }
+.tr-para { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--soft); margin-bottom: .2rem; }
 .ai-step { margin: 0; font-size: 12px; color: var(--brand); letter-spacing: .04em; }
 .ai-now { display: flex; flex-direction: column; gap: .7rem; }
 /* AI の 1 つの機能のカード（ai-pane.ts の cardFrame） */
@@ -598,6 +629,10 @@ html[lang='en'] .rv-card.weak b { font-size: 24px; }
 .part h3 { margin: 0 0 .3rem; font-size: 15px; }
 .part h3 small { color: var(--soft); font-weight: 400; margin-left: .4rem; }
 .part p { margin: 0; color: var(--soft); }
+/* 複数のパラグラフの文章の節（タグ TS / S1 / D1 / CS・前置き・書き方） */
+.part-tag { font-family: ui-monospace, monospace; font-size: 12px; background: var(--line-soft); border-radius: 5px; padding: .05rem .35rem; margin-right: .45rem; color: var(--ink); }
+.multi-intro { margin: 0 0 .9rem; color: var(--soft); }
+.multi-points { margin-top: 1rem; }
 .part.p-ts { border-color: var(--ts); } .part.p-rs { border-color: var(--rs); }
 .part.p-ex { border-color: var(--ex); } .part.p-cs { border-color: var(--cs); }
 .flow { margin-top: 1.2rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: 12.5px; color: var(--soft); }
@@ -648,6 +683,7 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .guide-content.compact .model-theme { font-size: 14px; }
 .guide-content.compact .phrase code { font-size: 13.5px; }
 .guide-content.compact .points { font-size: 12.5px; line-height: 1.7; }
+.guide-content.compact .multi-intro { font-size: 12.5px; }
 .guide-content.compact .gsub { margin-top: 1.1rem; font-size: 12px; }
 
 /* --- 表示の言語の切り替え（ヘッダの右端。`docs/plans/archive/ui-english.md`） ----------------- */

@@ -31,6 +31,8 @@ export interface Outline {
   /**
    * 中心。字下げ 0 の行が 1 つならその行。0 個・2 個以上なら仮の中心（`line: -1`。名前は呼び出し側が渡す件名など）を置き、
    * 字下げ 0 の行をその子として並べる。仮の中心はテキストに無いので名前を変えられない。
+   * `multiRoot`（複数のパラグラフの文章。`docs/plans/archive/multi-paragraph-essay.md`）では、字下げ 0 の行が 1 つでも**いつも仮の中心**を置く
+   * （字下げ 0 の行 = パラグラフを、中心の子として足す・消す・並べ替えられるように）。
    */
   root: OutlineNode
   /** 新しく足す行の字下げ 1 段ぶん（タブがあればタブ、無ければ一番浅い空白の字下げ。字下げが無ければタブ）。 */
@@ -77,10 +79,12 @@ function detectUnit(lines: readonly string[]): string {
  * （図では 1 段として見せる。テキストは変えない）。
  *
  * @param title 仮の中心の名前（件名・日付など）
+ * @param multiRoot いつも仮の中心を置く（字下げ 0 の行が 1 つでも、その行を中心にしない）。
+ *   下の図の操作の関数にも同じ値を渡す（渡さなければ今までどおり）
  */
-export function parseOutline(text: string, title: string): Outline {
+export function parseOutline(text: string, title: string, multiRoot = false): Outline {
   const base = parseBase(text, title)
-  const only = base.children.length === 1 ? base.children[0] : undefined
+  const only = !multiRoot && base.children.length === 1 ? base.children[0] : undefined
   if (only !== undefined) shiftDepth(only, -1)
   return { root: only ?? base, unit: detectUnit(text.split('\n')) }
 }
@@ -241,10 +245,15 @@ function prefixOf(node: OutlineNode): Prefix {
 }
 
 /** 子を足す（部分木の一番下に）。仮の中心に足すと字下げ 0 の行になる。 */
-export function addChild(text: string, line: number, label: string): OutlineEdit | null {
+export function addChild(
+  text: string,
+  line: number,
+  label: string,
+  multiRoot = false,
+): OutlineEdit | null {
   const name = cleanLabel(label)
   if (name === null) return null
-  const outline = parseOutline(text, '')
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   if (node === null) return null
   if (node.line === -1 && node.children.length === 0) return writeCenter(text, name)
@@ -253,9 +262,14 @@ export function addChild(text: string, line: number, label: string): OutlineEdit
 }
 
 /** 兄弟を足す（自分の部分木のすぐ下に、同じ字下げと記号で）。中心では子を足す。 */
-export function addSibling(text: string, line: number, label: string): OutlineEdit | null {
-  const outline = parseOutline(text, '')
-  if (line === outline.root.line) return addChild(text, line, label)
+export function addSibling(
+  text: string,
+  line: number,
+  label: string,
+  multiRoot = false,
+): OutlineEdit | null {
+  const outline = parseOutline(text, '', multiRoot)
+  if (line === outline.root.line) return addChild(text, line, label, multiRoot)
   const name = cleanLabel(label)
   const node = findNode(outline, line)
   if (name === null || node === null) return null
@@ -268,10 +282,15 @@ export function addSibling(text: string, line: number, label: string): OutlineEd
  * 名前を変える（字下げと記号は残す）。名前の行（続きの行を含む）だけを書き換える。
  * 仮の中心は、本文が空のときだけ中心の名前を書く。
  */
-export function renameNode(text: string, line: number, label: string): OutlineEdit | null {
+export function renameNode(
+  text: string,
+  line: number,
+  label: string,
+  multiRoot = false,
+): OutlineEdit | null {
   const name = cleanLabel(label)
   if (name === null) return null
-  const outline = parseOutline(text, '')
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   if (node === null) return null
   if (node.line === -1) return node.children.length === 0 ? writeCenter(text, name) : null
@@ -284,8 +303,8 @@ export function renameNode(text: string, line: number, label: string): OutlineEd
  * 部分木を消す（中の空行ごと。前後の空行は残す）。中心は消せない。
  * 選んでおくのは前の兄弟、無ければ次の兄弟、無ければ親。
  */
-export function removeNode(text: string, line: number): OutlineEdit | null {
-  const outline = parseOutline(text, '')
+export function removeNode(text: string, line: number, multiRoot = false): OutlineEdit | null {
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   const parent = parentOf(outline, line)
   if (node === null || parent === null) return null
@@ -310,8 +329,9 @@ export function moveNode(
   line: number,
   parentLine: number,
   index: number,
+  multiRoot = false,
 ): OutlineEdit | null {
-  const outline = parseOutline(text, '')
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   const target = findNode(outline, parentLine)
   if (node === null || target === null || node === outline.root) return null
@@ -350,35 +370,43 @@ export function moveNode(
 }
 
 /** 兄弟の中で 1 つ上（`-1`）/ 下（`+1`）へ。端なら null。 */
-export function moveAmongSiblings(text: string, line: number, step: -1 | 1): OutlineEdit | null {
-  const outline = parseOutline(text, '')
+export function moveAmongSiblings(
+  text: string,
+  line: number,
+  step: -1 | 1,
+  multiRoot = false,
+): OutlineEdit | null {
+  const outline = parseOutline(text, '', multiRoot)
   const parent = parentOf(outline, line)
   if (parent === null) return null
   const index = parent.children.findIndex((child) => child.line === line)
   const next = index + step
   if (next < 0 || next >= parent.children.length) return null
-  return moveNode(text, line, parent.line, next)
+  return moveNode(text, line, parent.line, next, multiRoot)
 }
 
 /** 1 段深く: 前の兄弟の最後の子にする。前の兄弟が無ければ null。 */
-export function indentNode(text: string, line: number): OutlineEdit | null {
-  const outline = parseOutline(text, '')
+export function indentNode(text: string, line: number, multiRoot = false): OutlineEdit | null {
+  const outline = parseOutline(text, '', multiRoot)
   const parent = parentOf(outline, line)
   if (parent === null) return null
   const index = parent.children.findIndex((child) => child.line === line)
   const before = parent.children[index - 1]
   if (before === undefined) return null
-  return moveNode(text, line, before.line, before.children.length)
+  return moveNode(text, line, before.line, before.children.length, multiRoot)
 }
 
-/** 1 段浅く: 親のすぐ後ろの兄弟にする。親が中心なら null（中心が 2 つになるため）。 */
-export function outdentNode(text: string, line: number): OutlineEdit | null {
-  const outline = parseOutline(text, '')
+/**
+ * 1 段浅く: 親のすぐ後ろの兄弟にする。親が中心なら null（中心が 2 つになるため）。
+ * `multiRoot` では中心がいつも仮なので、パラグラフ（字下げ 0 の行）の子を 1 段浅くすると新しい字下げ 0 の行になる。
+ */
+export function outdentNode(text: string, line: number, multiRoot = false): OutlineEdit | null {
+  const outline = parseOutline(text, '', multiRoot)
   const parent = parentOf(outline, line)
   if (parent === null || parent === outline.root) return null
   const grand = parentOf(outline, parent.line)
   if (grand === null) return null
-  return moveNode(text, line, grand.line, grand.children.indexOf(parent) + 1)
+  return moveNode(text, line, grand.line, grand.children.indexOf(parent) + 1, multiRoot)
 }
 
 /**
@@ -408,8 +436,12 @@ export function lineMapper(before: string, after: string): (line: number) => num
  * ノードの部分木が本文のどこからどこまでか（文字の位置。最後の行の改行は含まない）。
  * マップで「AI に送る」の添付の範囲に使う。仮の中心は本文全体。無ければ null。
  */
-export function subtreeRange(text: string, line: number): { from: number; to: number } | null {
-  const outline = parseOutline(text, '')
+export function subtreeRange(
+  text: string,
+  line: number,
+  multiRoot = false,
+): { from: number; to: number } | null {
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   if (node === null) return null
   if (node.line === -1) return { from: 0, to: text.length }
@@ -424,8 +456,8 @@ export function subtreeRange(text: string, line: number): { from: number; to: nu
  * コピーするテキスト: ノードの部分木の行（続きの行・中の空行を含む）から、自分の字下げを外したもの。
  * 貼った先や他のアプリで 0 段から始まるように。仮の中心は本文全体。無ければ null。
  */
-export function copyText(text: string, line: number): string | null {
-  const outline = parseOutline(text, '')
+export function copyText(text: string, line: number, multiRoot = false): string | null {
+  const outline = parseOutline(text, '', multiRoot)
   const node = findNode(outline, line)
   if (node === null) return null
   if (node.line === -1) return text.replace(/\n+$/, '')
@@ -451,10 +483,15 @@ export function copyText(text: string, line: number): string | null {
  * 貼るテキストの字下げは**段の関係だけ**を使い、貼る先の字下げ（兄弟に倣う。無ければ親＋1 段、1 段は本文の幅）に揃える。
  * 記号と名前の改行（行末の `\`）はそのまま、空行は捨てる。本文の他の行は触らない。足せるものが無ければ null。
  */
-export function pasteNodes(text: string, line: number, fragment: string): OutlineEdit | null {
+export function pasteNodes(
+  text: string,
+  line: number,
+  fragment: string,
+  multiRoot = false,
+): OutlineEdit | null {
   const pasted = parseBase(fragment.replace(/\r\n?/g, '\n'), '')
   if (pasted.children.length === 0) return null
-  const outline = parseOutline(text, '')
+  const outline = parseOutline(text, '', multiRoot)
   const target = findNode(outline, line)
   if (target === null) return null
   const base = childPrefix(outline, target).indent

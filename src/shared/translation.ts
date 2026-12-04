@@ -11,6 +11,8 @@ export interface TranslatedSentence {
   en: string
   /** その文の訳（日本語）。AI が返さなかったら空。 */
   ja: string
+  /** 何番目のパラグラフの文か（1 から。空行で区切った塊）。タイトルと古い結果には無い（切れ目を出さない）。 */
+  paragraph?: number
 }
 
 export interface Translation {
@@ -50,7 +52,13 @@ export function parseTranslation(text: string): Translation | null {
         : null,
     sentences: value['sentences'].flatMap((s): TranslatedSentence[] =>
       isRecord(s) && typeof s['en'] === 'string'
-        ? [{ en: s['en'], ja: typeof s['ja'] === 'string' ? s['ja'] : '' }]
+        ? [
+            {
+              en: s['en'],
+              ja: typeof s['ja'] === 'string' ? s['ja'] : '',
+              ...(typeof s['paragraph'] === 'number' ? { paragraph: s['paragraph'] } : {}),
+            },
+          ]
         : [],
     ),
   }

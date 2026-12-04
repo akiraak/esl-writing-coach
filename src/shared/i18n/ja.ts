@@ -4,10 +4,14 @@
  *
  * 画面ごとに節を分ける（`docs/plans/archive/ui-english.md`）。AI の答え・ユーザーが書いたもの・AI のプロンプトで使う名前はここに置かない。
  */
-/** 数えるもの（語数・文数）。 */
-export type CountKind = 'words' | 'sentences'
+/** 数えるもの（語数・文数・パラグラフ数）。 */
+export type CountKind = 'words' | 'sentences' | 'paragraphs'
 
-const UNIT: Readonly<Record<CountKind, string>> = { words: '語', sentences: '文' }
+const UNIT: Readonly<Record<CountKind, string>> = {
+  words: '語',
+  sentences: '文',
+  paragraphs: 'パラグラフ',
+}
 
 export const ja = {
   /** `index.html` の読み込み中と同じ。 */
@@ -84,7 +88,10 @@ export const ja = {
   /** 語数・文数（課題の指定・タイルの状態の行・メーター・帯）。 */
   counts: {
     /** 課題のフォームの行の名前。 */
-    label: { words: '語数', sentences: '文数' } as Record<CountKind, string>,
+    label: { words: '語数', sentences: '文数', paragraphs: 'パラグラフ数' } as Record<
+      CountKind,
+      string
+    >,
     /** 数のあとの単位（メーター・課題のフォーム）。 */
     unit: (_n: number, kind: CountKind) => UNIT[kind],
     count: (n: number, kind: CountKind) => `${n} ${UNIT[kind]}`,
@@ -102,6 +109,8 @@ export const ja = {
   summary: {
     notStarted: '未着手',
     reasons: (n: number) => `理由 ${n}`,
+    /** 複数のパラグラフの文章のアウトライン。 */
+    paragraphs: (n: number) => `パラグラフ ${n}`,
     items: (n: number) => `${n} 項目`,
   },
 
@@ -142,9 +151,11 @@ export const ja = {
   assignment: {
     theme: 'テーマ',
     themeHint: '自分で決めたテーマ（問い）。英語でも日本語でもよい。',
-    counts: '語数・文数の指定',
+    counts: '語数・文数・パラグラフ数の指定',
     countsHint:
       '下限〜上限。片方だけでもよい。「約 150 語」のような指定は 140〜160 のように幅に直して入れる。',
+    paragraphsHint:
+      'パラグラフ数を 2 以上にすると、複数のパラグラフの文章として扱う（アウトラインのいちばん上にパラグラフを並べる）。空なら 1 パラグラフ。',
     min: (label: string) => `${label}の下限`,
     max: (label: string) => `${label}の上限`,
     reversed: '下限が上限より大きくなっています',
@@ -167,15 +178,23 @@ export const ja = {
   outline: {
     /** 問いの行の頭に出す役割（早見と同じ言葉）。 */
     roles: { topic: '意見', reason: '理由', example: '例・詳細', conclusion: '結論' },
+    /** 複数のパラグラフの文章・`P` を付けた項目のあるアウトラインでの役割の名前。 */
+    rolesGeneric: {
+      topic: 'Topic sentence',
+      reason: 'サポート',
+      example: 'detail・例',
+      conclusion: '結論',
+    },
+    /** 問いの行の頭に出す、パラグラフの名前の項目。 */
+    paragraphRole: 'パラグラフ',
+    /** 問いの行の頭に出す、役割の無い項目。 */
+    memoRole: 'メモ',
+    /** 早見（役割の印と名前。名前は `roles` / `rolesGeneric`）。 */
     legend: {
-      center: '中心',
-      centerRole: '意見（topic sentence の元）',
-      child: '子',
-      childRole: '理由',
-      grandchild: '孫',
-      grandchildRole: '例・詳細',
-      last: '最後',
-      lastRole: '結論',
+      intro: '役割は自分で付ける',
+      how: '項目を選んで、下の「役割」か Alt+1〜5（番号は自動）',
+      none: '役割なし',
+      noneText: 'メモ（構成に数えない）',
     },
     checks: '型のチェック',
     /** 問いの「次にすること」の頭。 */
@@ -183,42 +202,100 @@ export const ja = {
     /** テーマが空のときの仮の中心の名前。 */
     centerTitle: '意見',
     centerPlaceholder: '意見（topic sentence の元）',
+    /** 複数のパラグラフの文章で、テーマが空のときの中心の名前。 */
+    centerTitleMulti: 'テーマ',
+    /** 複数のパラグラフの文章で、最初に打つ項目（1 つ目のパラグラフ）の例。 */
+    firstParagraphPlaceholder: '1 つ目のパラグラフの名前（例: Advantages）',
   },
 
   /** 型のチェック（`outline-checks.ts`）。 */
   outlineChecks: {
-    oneTopic: '意見（中心）が 1 つ',
-    noTopic: '中心に意見を書こう。',
-    manyTopics: (n: number) => `意見が ${n} つあります（字下げ 0 の行が複数）。1 つにまとめよう。`,
+    oneTopic: '意見（TS）が 1 つ',
+    noTopic: '意見の項目に、役割「TS」を付けよう。',
+    manyTopics: (n: number) => `意見（TS）が ${n} つあります。1 つにまとめよう。`,
     reasons: (min: number, max: number) => `理由が ${min}〜${max} つ`,
-    fewReasons: (n: number) => `理由が ${n} つです。中心の子として理由を足そう。`,
+    fewReasons: (n: number) => `理由が ${n} つです。理由を足して、役割「S」を付けよう。`,
     manyReasons: (n: number) =>
       `理由が ${n} つです。説得力のあるものに絞ろう（課題の指定があればそれに合わせる）。`,
     examples: 'どの理由にも例・詳細',
-    noReasons: '理由を書いたら、その子として例・詳細を足そう。',
+    noReasons: '理由（S）を書いたら、そのすぐ後ろ（子か隣）に例・詳細（D）を足そう。',
     bareReasons: (list: string) => `例・詳細の無い理由: ${list}`,
     conclusion: '結論',
-    noConclusion: '中心の最後の子として「結論: …」を足そう。',
+    noConclusion: '結論を足して、役割「CS」を付けよう。',
+    /** 複数のパラグラフの文章。 */
+    multi: {
+      /** `wanted` は課題の指定（「2 パラグラフ」「4–5 パラグラフ」）。 */
+      count: (wanted: string) => `パラグラフの数（課題は ${wanted}）`,
+      tooFew: (n: number) => `今は ${n} つです。パラグラフの項目を足して、役割「P」を付けよう。`,
+      tooMany: (n: number) => `今は ${n} つです。課題の指定より多くなっています。`,
+      noParagraphs: 'まずパラグラフの項目を書いて、役割「P」を付けよう。',
+      topics: 'どのパラグラフにも topic sentence',
+      noTopic: (list: string) =>
+        `topic sentence の無いパラグラフ: ${list}（パラグラフの下の項目に、役割「TS」を付けよう）`,
+      supports: (min: number, max: number) => `どのパラグラフにもサポートが ${min}〜${max} つ`,
+      badSupports: (list: string) => `サポートの数: ${list}`,
+      supportCount: (paragraph: string, n: number) => `${paragraph} は ${n} つ`,
+      details: 'どのサポートにも detail・例',
+      noSupports: 'サポート（S）を書いたら、そのすぐ後ろ（子か隣）に detail・例（D）を足そう。',
+      bareSupports: (list: string) => `detail・例の無いサポート: ${list}`,
+      conclusion: '最後のパラグラフに結論',
+      noConclusion: '最後のパラグラフの下に結論を足して、役割「CS」を付けよう。',
+      /** パラグラフの呼び方（番号と名前）。 */
+      paragraph: (n: number, name: string) =>
+        name === '' ? `パラグラフ ${n}` : `パラグラフ ${n}（${name}）`,
+      /** どのパラグラフの項目か。 */
+      inParagraph: (n: number, label: string) => `パラグラフ ${n}: ${label}`,
+    },
   },
 
-  /** 選んでいる項目に合わせた問い（`outline-prompts.ts`）。 */
+  /** 選んでいる項目に合わせた問い（`outline-prompts.ts`）。役割は項目に付けたものだけなので、足し方は「足して役割を付ける」。 */
   outlinePrompts: {
-    write: {
-      topic: 'テーマへの答え（賛成か反対か）を 1 文で',
-      reason: '意見を支える理由（なぜそう思う？）を短く',
-      example: '理由を支える具体例（体験・数字・場面）',
-      conclusion: '意見を別の言い方で言い直す（新しい理由は足さない）',
+    /** 役割の無い項目。 */
+    memo: {
+      write: 'メモ（役割なし。構成には数えない）',
+      next: '構成に入れるなら役割を付ける（下の「役割」か Alt+1〜5）',
     },
-    empty: 'まず中心に、テーマへの答え（賛成か反対か）を 1 文で書く',
-    manyTopics: (n: number) => `意見（字下げ 0 の項目）が ${n} つあります`,
-    mergeTopics: '意見は 1 つにまとめ、ほかは理由や例としてその下に入れる',
-    addReason: 'なぜそう思う？ 理由を子に足す（Tab）',
-    addConclusion: '理由がそろったら、最後の子に「結論: …」を足す',
-    checkTopic: '意見はテーマの問いにはっきり答えている？',
-    addSiblingReason: 'ほかの理由は兄弟に足す（Enter）',
-    addExample: 'たとえば？ 体験・数字・場面を子に足す（Tab）',
     moreConcrete: 'もっと具体的に言える？（いつ・どこで・誰が・いくら）',
     toDraft: '仕上がったら「STEP 3 下書き・推敲へ」',
+    /** 1 パラグラフの opinion paragraph の言葉。 */
+    opinion: {
+      write: {
+        topic: 'テーマへの答え（賛成か反対か）を 1 文で',
+        reason: '意見を支える理由（なぜそう思う？）を短く',
+        example: '理由を支える具体例（体験・数字・場面）',
+        conclusion: '意見を別の言い方で言い直す（新しい理由は足さない）',
+      },
+      empty: 'まず意見（テーマへの答え）を書いて、役割「TS」を付ける',
+      overall: 'アウトライン全体（役割を付けた項目だけが構成に入る）',
+      addTopic: '意見の項目に、役割「TS」を付ける',
+      addSupport: 'なぜそう思う？ 理由を足して、役割「S」を付ける（2〜3 つ）',
+      addDetail: 'たとえば？ 理由のすぐ後ろ（子か隣）に例を足して、役割「D」を付ける',
+      addConclusion: '理由がそろったら、結論を足して、役割「CS」を付ける',
+      checkTopic: '意見はテーマの問いにはっきり答えている？',
+      moreSupports: 'ほかの理由も足して、役割「S」を付ける',
+    },
+    /** 複数のパラグラフの文章・`P` を付けた項目のあるアウトラインの言葉。 */
+    generic: {
+      write: {
+        topic: 'このパラグラフで言うこと（topic sentence）を 1 文で',
+        reason: 'topic sentence を支える点（サポート）を短く',
+        example: 'サポートを支える具体例・詳細（体験・数字・場面）',
+        conclusion: '全体をまとめる 1 文（新しい点は足さない）',
+      },
+      empty: 'まずパラグラフの名前を書いて（例: Advantages）、役割「P」を付ける',
+      center: (n: number) =>
+        n === 0 ? 'パラグラフがまだありません' : `パラグラフが ${n} つあります`,
+      addParagraph: 'パラグラフの項目を足して、役割「P」を付ける',
+      paragraph: 'パラグラフの名前（何について書くパラグラフか）',
+      addTopic: 'このパラグラフの下に topic sentence を足して、役割「TS」を付ける',
+      addSupport: 'topic sentence を支える点（サポート）を足して、役割「S」を付ける（2〜3 つ）',
+      addDetail: 'サポートのすぐ後ろ（子か隣）に detail・例を足して、役割「D」を付ける',
+      addConclusion: '最後のパラグラフの下に結論を足して、役割「CS」を付ける',
+      moreOrDraft:
+        'パラグラフを足すなら、項目を足して「P」を付ける。そろったら「STEP 3 下書き・推敲へ」',
+      checkTopic: 'topic sentence は、このパラグラフで言うことをはっきり示している？',
+      moreSupports: 'ほかのサポートも同じように足す（2〜3 つ）',
+    },
   },
 
   /** マインドマップ（`map.ts`）。 */
@@ -243,7 +320,13 @@ export const ja = {
     redoTip: 'やり直す（Ctrl+Shift+Z）',
     zoomOutTip: '縮小（Ctrl+-）',
     zoomInTip: '拡大（Ctrl++）',
-    hint: 'Tab: 子 / Enter: 兄弟 / Space: 名前 / Delete: 消す / Alt+矢印・ドラッグ: 付け替え / Ctrl+↑↓: 畳む・開く / Ctrl+C・X・V: 枝のコピー',
+    /** 役割を選ぶボタンの並びの頭。 */
+    role: '役割',
+    roleTip: (name: string, key: string) =>
+      `この項目の役割を「${name}」にする（${key}。もう一度で外す）`,
+    roleNone: 'メモ',
+    roleNoneTip: '役割を外してメモにする（構成に数えない。Alt+0）',
+    hint: 'Tab: 子 / Enter: 兄弟 / Space: 名前 / Delete: 消す / Alt+1〜5: 役割（Alt+0: 外す） / Alt+矢印・ドラッグ: 付け替え / Ctrl+↑↓: 畳む・開く / Ctrl+C・X・V: 枝のコピー',
   },
 
   /** STEP 3 下書き・推敲（`views/draft.ts`）。 */
@@ -253,12 +336,16 @@ export const ja = {
     titleLabel: 'タイトル（英語）',
     titleTip: 'タイトル（提出用のファイルの中央のタイトルになる。語数・文数には数えない）',
     bodyLabel: '下書きの本文（英語）',
+    /** 複数のパラグラフの文章の本文の欄。 */
+    multiPlaceholder: 'パラグラフの間は 1 行空ける',
     openOutline: 'アウトラインを開く',
     closeOutline: 'アウトラインを右に閉じて、本文の欄を広げる',
     outline: 'アウトライン',
     readOnly: '見るだけ',
     outlineLabel: 'アウトライン（見るだけ）',
     noOutline: 'アウトラインはまだありません。',
+    noRoles:
+      '役割を付けた項目がまだありません。STEP 2 で項目に役割（TS / S / D / CS）を付けると、ここに並びます。',
     toOutline: 'STEP 2 で作る',
   },
 
@@ -351,7 +438,7 @@ export const ja = {
     reviewDesc:
       '意見・理由・例・結論のつながりを見て、直すところをヒントで返します（直した項目は出しません）。',
     reviewStale: 'アウトラインか課題を直す前の指摘です。もう一度見てもらえます。',
-    reviewSends: '課題のテーマ・条件・アウトライン',
+    reviewSends: '課題のテーマ・条件・パラグラフ数の指定・アウトライン',
   },
 
   /** AI案への質問の欄（`ai-questions.ts`）。 */
@@ -392,6 +479,8 @@ export const ja = {
     none: 'まだ訳していません。',
     missing: '（訳がありません。もう一度訳してください）',
     title: 'タイトル',
+    /** 複数のパラグラフの下書きで、パラグラフの頭の文に出す。 */
+    paragraph: (n: number) => `パラグラフ ${n}`,
     failed: (message: string) => `訳せませんでした: ${message}`,
     loadFailed: (message: string) => `訳を読めません: ${message}`,
     sends: '下書き・タイトル',
@@ -437,6 +526,8 @@ export const ja = {
       phrases: { label: '表現集', short: '表現集' },
     },
     flow: '並び:',
+    /** 構成の解説の下の、複数のパラグラフの文章の節。 */
+    multiTitle: '複数のパラグラフの文章',
     stats: (words: number, sentences: number) => `${words} 語 ・ ${sentences} 文`,
     modelOutline: 'このモデル文のアウトライン（STEP 2 の見本）',
     points: '書き方のポイント',

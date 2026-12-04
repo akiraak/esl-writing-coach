@@ -76,6 +76,93 @@ export const FLOW: readonly { role: Role; label: string }[] = [
   { role: 'conclusion', label: 'Conclusion' },
 ]
 
+/**
+ * 複数のパラグラフの文章（課題のパラグラフ数が 2 以上。2026-12-04。`docs/plans/archive/multi-paragraph-essay.md`）の解説。
+ * 構成の解説のタブの下に出す。モデル文は足していない（2026-12-04 決定）。
+ */
+export interface MultiPart {
+  role: Role
+  /** マップのバッジに出る印（`TS` / `S1` / `D1` / `CS`。役割は手で付け、番号は自動で振られる。`outline-roles.ts`）。 */
+  tag: string
+  name: string
+  /** 日本語の名前（どちらの UI でも出す）。 */
+  ja: string
+  description: Localized
+}
+
+export const MULTI_INTRO: Localized = {
+  ja: '2 つ以上のパラグラフを書く課題では、パラグラフごとに 1 つのことを書く。どのパラグラフも topic sentence で始め、サポートと detail で支える。授業ではパラグラフの中の役割を次の略語で呼ぶ。',
+  en: 'When an assignment asks for two or more paragraphs, each paragraph is about one thing. Every paragraph starts with a topic sentence and is backed up by supports and details. In class, the roles inside a paragraph are called by these abbreviations.',
+}
+
+/** パラグラフの中の役割と、アウトラインで使うタグ。 */
+export const MULTI_PARTS: readonly MultiPart[] = [
+  {
+    role: 'topic',
+    tag: 'TS',
+    name: 'Topic sentence',
+    ja: 'そのパラグラフで言うこと',
+    description: {
+      ja: 'パラグラフの最初の 1 文。このパラグラフが何についてかを示す（例: … has several advantages.）。2 つ目からのパラグラフは、前のパラグラフとのつながりも示す。',
+      en: 'The first sentence of the paragraph. It shows what the paragraph is about (e.g. … has several advantages.). From the second paragraph on, it also shows the link to the paragraph before.',
+    },
+  },
+  {
+    role: 'reason',
+    tag: 'S1',
+    name: 'Support',
+    ja: 'サポート',
+    description: {
+      ja: 'topic sentence を支える点。1 つのパラグラフに 2〜3 つ（S1・S2 …）。サポートどうしが重ならないようにする。',
+      en: 'A point that supports the topic sentence. Two or three in each paragraph (S1, S2 …). Make sure the supports do not overlap.',
+    },
+  },
+  {
+    role: 'example',
+    tag: 'D1',
+    name: 'Detail / Example',
+    ja: 'detail・例',
+    description: {
+      ja: 'サポートのすぐ後ろに続ける、具体的な例・場面・数字（D1 は S1 の、D2 は S2 の detail）。',
+      en: 'A concrete example, scene or number that comes right after its support (D1 belongs to S1, D2 to S2).',
+    },
+  },
+  {
+    role: 'conclusion',
+    tag: 'CS',
+    name: 'Concluding sentence',
+    ja: '結論',
+    description: {
+      ja: '最後のパラグラフの終わりの 1 文。文章全体をまとめる。新しい点は出さない。',
+      en: 'The last sentence of the last paragraph. It sums up the whole text. Do not add new points.',
+    },
+  },
+]
+
+/** 複数のパラグラフの文章の書き方（このアプリでの作り方も）。 */
+export const MULTI_POINTS: readonly Localized[] = [
+  {
+    ja: 'STEP 1 の「パラグラフ数」に課題の数を入れる（2 以上で、複数のパラグラフの文章として扱う）。',
+    en: 'Enter the number of paragraphs from the assignment in STEP 1 (with 2 or more, the piece is treated as a multi-paragraph text).',
+  },
+  {
+    ja: 'アウトラインは、パラグラフの項目を書いて役割「P」を付け、その下に topic sentence・サポート・detail（最後のパラグラフは結論）の項目を足して、役割（TS / S / D / CS）を付ける。役割は項目を選んでマップの下の「役割」か Alt+1〜5 で付け、番号（S1・D1）は自動で振られる。役割を付けない項目はメモになる。',
+    en: 'In the outline, write an item for each paragraph and give it the role "P"; under it add items for the topic sentence, supports and details (and the conclusion in the last paragraph) and give them roles (TS / S / D / CS). Set a role by selecting the item and using "Role" below the map or Alt+1–5; the numbers (S1, D1) are assigned automatically. Items without a role are notes.',
+  },
+  {
+    ja: 'パラグラフの並びは TS → S1 → D1 → S2 → D2 の順。サポートと、その detail を続けて書く。',
+    en: 'Inside a paragraph the order is TS → S1 → D1 → S2 → D2. Write each support and then its detail.',
+  },
+  {
+    ja: '2 つ目からのパラグラフは、つなぎの言葉で始める（On the other hand, / Despite … / In addition to … など）。',
+    en: 'Start the second and later paragraphs with a linking phrase (On the other hand, / Despite … / In addition to …).',
+  },
+  {
+    ja: '下書きでは、パラグラフの間を 1 行空ける（空行で区切った塊を 1 パラグラフと数える）。',
+    en: 'In the draft, leave a blank line between paragraphs (each block separated by a blank line counts as one paragraph).',
+  },
+]
+
 export interface ModelSentence {
   role: Role
   text: string
@@ -84,7 +171,7 @@ export interface ModelSentence {
 export interface ModelParagraph {
   theme: string
   sentences: readonly ModelSentence[]
-  /** このモデル文のアウトライン（STEP 2 で作るものの見本。字下げのテキスト）。 */
+  /** このモデル文のアウトライン（STEP 2 で作るものの見本。字下げのテキストで、名前の頭の印が役割。`outline-roles.ts`）。 */
   outline: string
   /** 書き方のポイント。 */
   points: readonly Localized[]
@@ -113,14 +200,14 @@ export const MODEL: ModelParagraph = {
     },
   ],
   outline: [
-    '高校生はアルバイトをするべきだ',
-    '\tお金の管理を学べる',
-    '\t\t自分で稼ぐと、買う前によく考えるようになる',
-    '\t人と接する力が身につく',
-    '\t\tいろいろな年代の客や同僚と話し、丁寧な話し方を覚える',
-    '\tどんな仕事が好きか分かる',
-    '\t\t将来の仕事を選ぶ助けになる',
-    '\t結論: アルバイトは高校生にとって価値のある経験だ',
+    'TS: 高校生はアルバイトをするべきだ',
+    '\tS: お金の管理を学べる',
+    '\t\tD: 自分で稼ぐと、買う前によく考えるようになる',
+    '\tS: 人と接する力が身につく',
+    '\t\tD: いろいろな年代の客や同僚と話し、丁寧な話し方を覚える',
+    '\tS: どんな仕事が好きか分かる',
+    '\t\tD: 将来の仕事を選ぶ助けになる',
+    '\tCS: アルバイトは高校生にとって価値のある経験だ',
   ].join('\n'),
   points: [
     {
@@ -249,6 +336,20 @@ export const PHRASES: readonly PhraseGroup[] = [
       { en: 'Similarly,', ja: '同じように' },
       { en: 'In this way,', ja: 'このようにして' },
       { en: 'As a result of', ja: '〜の結果として' },
+    ],
+  },
+  {
+    role: null,
+    title: { ja: 'パラグラフをつなぐ', en: 'Linking paragraphs' },
+    phrases: [
+      { en: 'On the one hand,', ja: '一方では（On the other hand, と組で使う）' },
+      { en: 'Despite', ja: '〜にもかかわらず（後ろは名詞・-ing）' },
+      { en: 'In spite of', ja: '〜にもかかわらず（後ろは名詞・-ing）' },
+      { en: 'While', ja: '〜である一方で' },
+      { en: 'Whereas', ja: '〜であるのに対して' },
+      { en: 'In addition to', ja: '〜に加えて（後ろは名詞・-ing）' },
+      { en: 'Apart from', ja: '〜のほかに（後ろは名詞・-ing）' },
+      { en: 'At the same time,', ja: '同時に・その一方で' },
     ],
   },
   {

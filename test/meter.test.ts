@@ -60,3 +60,14 @@ describe('meterOf（英語の UI）', () => {
     assert.equal(meterOf(162, { min: 120, max: 150 }, 'words', 'en').message, '12 words over')
   })
 })
+
+describe('meterOf（パラグラフ数）', () => {
+  it('足りない・ちょうど・多い', () => {
+    const two = { min: 2, max: 2 }
+    assert.equal(meterOf(1, two, 'paragraphs', 'ja').message, 'あと 1 パラグラフ')
+    assert.equal(meterOf(2, two, 'paragraphs', 'ja').status, 'within')
+    assert.equal(meterOf(3, two, 'paragraphs', 'ja').message, '1 パラグラフ多い')
+    assert.equal(meterOf(1, two, 'paragraphs', 'en').message, '1 more paragraph')
+    assert.equal(meterOf(4, two, 'paragraphs', 'en').message, '2 paragraphs over')
+  })
+})

@@ -21,8 +21,19 @@ import {
   parseOutline,
   pasteNodes,
   removeNode,
-  renameNode,
 } from '../shared/outline.js'
+import {
+  canSetRole,
+  type LineRole,
+  MARKS,
+  type Mark,
+  type OutlineReading,
+  ROLE_MARK,
+  readOutline,
+  renameContent,
+  setRole,
+  usesClassTerms,
+} from '../shared/outline-roles.js'
 import { t } from './i18n.js'
 
 /**
@@ -34,6 +45,10 @@ import { t } from './i18n.js'
  * - 座標は保存しない（開くたび・操作のたびに並べ直す）。畳んだ状態・元に戻すの履歴もこの部品の中だけ
  * - 移植で外したもの: 英単語の綴りの確認、画像の書き出し、AI に送る範囲の知らせ、タッチ操作（PC 専用のため）
  * - `document` に付けるリスナ（コピー・貼り付け）と `ResizeObserver` は `destroy()` で外す（段階を移るたびに作り直すため）
+ * - **構成の役割**（2026-12-04。`docs/plans/archive/manual-outline-roles.md`）: 役割は項目に手で付ける（P = パラグラフ / TS / S / D / CS）。
+ *   ツールバーの「役割」のボタンか Alt+1〜5 で付け、「メモ」か Alt+0 で外す。役割を付けた項目にはバッジ（P1 / TS / S1 / D1 / CS。番号は自動）を
+ *   色つきで出し、役割の無い項目（メモ）は薄い字で出す。役割は本文では名前の頭の印（`S: 中身`）で、図には中身だけを出し、
+ *   名前の編集も中身だけを書き換える（`src/shared/outline-roles.ts`）
  */
 
 export interface MapOptions {
@@ -43,6 +58,11 @@ export interface MapOptions {
   title: string
   /** 本文が空のとき、中心の名前の入力欄に出す例。 */
   centerPlaceholder: string
+  /**
+   * いつも仮の中心を置く（複数のパラグラフの文章。字下げ 0 の行を中心の子として足す・消す・並べ替える。パラグラフにするには役割「P」を付ける。
+   * `docs/plans/archive/multi-paragraph-essay.md`）。本文が空のときは、中心の名前ではなく最初の子（1 つ目のパラグラフ）の名前を打つ。
+   */
+  multiRoot?: boolean
   /** 図の操作で本文が変わったら。 */
   onChange(text: string): void
   /**
@@ -66,6 +86,18 @@ const PAD_Y = 6
 const WRAP_COLUMNS = 40
 /** 畳んだノードの右に出す「+3」の幅（px）。 */
 const BADGE_GAP = 6
+/** 役割のバッジ: 字の大きさ（名前の字に対する割合）・内側の余白・名前との間（px）。 */
+const ROLE_SCALE = 0.72
+const ROLE_PAD = 4
+const ROLE_GAP = 6
+/** 役割 → 色のクラスの接尾辞（CSS の `r-ts` など。色はアプリ全体で同じ）。 */
+const ROLE_KEY: Readonly<Record<Mark, string>> = {
+  paragraph: 'p',
+  topic: 'ts',
+  reason: 'rs',
+  example: 'ex',
+  conclusion: 'cs',
+}
 const ZOOM_MIN = 0.4
 const ZOOM_MAX = 2.5
 const UNDO_LIMIT = 200
@@ -105,6 +137,7 @@ function countDescendants(node: OutlineNode): number {
 
 export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   const { title } = options
+  const multiRoot = options.multiRoot ?? false
   const m = t().map
   /** 外すもの（destroy で呼ぶ）。 */
   const cleanups: (() => void)[] = []
@@ -148,6 +181,25 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   const redoButton = button('↷', m.redoTip)
   const zoomOutButton = button('－', m.zoomOutTip)
   const zoomInButton = button('＋', m.zoomInTip)
+  // 役割を選ぶ（選んでいる項目の今の役割を押した形で示す。呼び方は updateBar でアウトラインに合わせる）
+  const roleGroup = document.createElement('span')
+  roleGroup.className = 'map-roles'
+  roleGroup.setAttribute('role', 'group')
+  roleGroup.setAttribute('aria-label', m.role)
+  const roleLabel = document.createElement('span')
+  roleLabel.className = 'map-roles-label'
+  roleLabel.textContent = m.role
+  bar.append(roleGroup)
+  roleGroup.append(roleLabel)
+  const roleButtons = MARKS.map((mark) => {
+    const b = button(ROLE_MARK[mark], '')
+    b.classList.add('map-role-act', `r-${ROLE_KEY[mark]}`)
+    roleGroup.append(b)
+    return { mark, button: b }
+  })
+  const noneButton = button(m.roleNone, m.roleNoneTip)
+  noneButton.classList.add('map-role-act')
+  roleGroup.append(noneButton)
   const hint = document.createElement('span')
   hint.className = 'map-hint'
   hint.textContent = m.hint
@@ -162,7 +214,9 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   let shown = collapsed
   let zoom = 1
   let draft: Draft | null = null
-  let outline: Outline = parseOutline(text, title)
+  let outline: Outline = parseOutline(text, title, multiRoot)
+  /** 項目の役割（描くたびに読み直す）。 */
+  let reading: OutlineReading = readOutline(text, multiRoot)
   let layout: MindmapLayout = { nodes: [], edges: [], width: 0, height: 0 }
   const undo: Snapshot[] = []
   const redo: Snapshot[] = []
@@ -184,9 +238,36 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     return canvas === null ? Array.from(row).length * font.size : canvas.measureText(row).width
   }
 
+  /** その項目に付けた役割（付けていない項目 = メモ・仮の中心は null）。 */
+  function roleOf(node: OutlineNode): LineRole | null {
+    return reading.roles.get(node.line) ?? null
+  }
+
+  /** 図に出す名前（役割の印は外した中身）。 */
+  function labelOf(node: OutlineNode): string {
+    return reading.roles.get(node.line)?.label ?? node.label
+  }
+
+  /** 役割のバッジの文字（P1 / TS / S1 / D1 / CS。番号は自動）。 */
+  function roleBadge(info: LineRole): string {
+    return `${ROLE_MARK[info.mark]}${info.number ?? ''}`
+  }
+
+  /** 役割のバッジの幅（バッジの字で測る）。 */
+  function roleWidth(badge: string): number {
+    if (canvas === null) return badge.length * font.size * ROLE_SCALE + ROLE_PAD * 2
+    const before = canvas.font
+    canvas.font = `700 ${font.size * ROLE_SCALE}px ${font.family}`
+    const width = canvas.measureText(badge).width
+    canvas.font = before
+    return Math.ceil(width) + ROLE_PAD * 2
+  }
+
   /** 図に出す行。名前の中の改行で分け、長い行は折り返す。 */
   function rowsOf(node: OutlineNode): string[] {
-    return node.label.split('\n').flatMap((row) => wrapLabel(row, WRAP_COLUMNS))
+    return labelOf(node)
+      .split('\n')
+      .flatMap((row) => wrapLabel(row, WRAP_COLUMNS))
   }
 
   function badgeOf(node: OutlineNode): string | null {
@@ -196,7 +277,8 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   // --- 描く ---
 
   function render(): void {
-    outline = parseOutline(draft?.text ?? text, title)
+    outline = parseOutline(draft?.text ?? text, title, multiRoot)
+    reading = readOutline(draft?.text ?? text, multiRoot)
     if (draft === null) {
       // 子の無くなった行の畳みは捨てる
       collapsed = new Set([...collapsed].filter((line) => findNode(outline, line)?.children.length))
@@ -211,12 +293,14 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
       (node) => {
         const rows = rowsOf(node)
         const badge = badgeOf(node)
+        const role = roleOf(node)
         // 中心は太字で描くので、測るときも太字で
         if (canvas !== null && node === outline.root)
           canvas.font = `700 ${font.size}px ${font.family}`
         const width =
           Math.max(...rows.map(measure), font.size) +
           PAD_X * 2 +
+          (role === null ? 0 : roleWidth(roleBadge(role)) + ROLE_GAP) +
           (badge === null ? 0 : measure(badge) + BADGE_GAP + PAD_X)
         if (canvas !== null && node === outline.root) canvas.font = `${font.size}px ${font.family}`
         return { width: Math.ceil(width), height: rows.length * font.row + PAD_Y * 2 }
@@ -262,6 +346,22 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     toggleButton.textContent = node !== null && shown.has(node.line) ? m.unfold : m.fold
     undoButton.disabled = undo.length === 0
     redoButton.disabled = redo.length === 0
+    // 役割のボタン: 今の役割を押した形で。呼び方はアウトラインに合わせる
+    const current = node === null ? null : roleOf(node)
+    const settable = node !== null && canSetRole(draft?.text ?? text, node.line)
+    const names = usesClassTerms(reading) ? t().outline.rolesGeneric : t().outline.roles
+    roleButtons.forEach(({ mark, button: b }, index) => {
+      const on = settable && current?.mark === mark
+      b.disabled = !settable
+      b.title = m.roleTip(
+        mark === 'paragraph' ? t().outline.paragraphRole : names[mark],
+        `Alt+${index + 1}`,
+      )
+      b.setAttribute('aria-pressed', String(on))
+      b.classList.toggle('marked', on)
+    })
+    noneButton.disabled = !settable || current === null
+    noneButton.setAttribute('aria-pressed', String(settable && current === null))
     options.onSelect?.({ text: draft?.text ?? text, line: selected })
     zoomOutButton.disabled = zoom <= ZOOM_MIN
     zoomInButton.disabled = zoom >= ZOOM_MAX
@@ -284,10 +384,40 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     })
     if (node.children.length > 0) g.setAttribute('aria-expanded', String(!shown.has(node.line)))
     g.append(el('rect', { class: 'map-box', width: placed.width, height: placed.height, rx: 6 }))
+    // 役割のバッジ（1 行目の左）。役割の無い項目（メモ）は薄い字で、バッジなし
+    const role = roleOf(node)
+    let labelX = PAD_X
+    if (role === null && node.line !== -1) g.classList.add('memo')
+    if (role !== null) {
+      const text = roleBadge(role)
+      const width = roleWidth(text)
+      const height = Math.round(font.size * ROLE_SCALE) + 6
+      g.classList.add(`r-${ROLE_KEY[role.mark]}`)
+      g.append(
+        el('rect', {
+          class: 'map-role-box',
+          x: PAD_X - 2,
+          y: PAD_Y + (font.row - height) / 2,
+          width,
+          height,
+          rx: 3,
+        }),
+      )
+      const roleText = el('text', {
+        class: 'map-role',
+        x: PAD_X - 2 + width / 2,
+        y: PAD_Y + font.row / 2,
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      })
+      roleText.textContent = text
+      g.append(roleText)
+      labelX = PAD_X - 2 + width + ROLE_GAP
+    }
     const label = el('text', { class: 'map-label' })
     rowsOf(node).forEach((row, index) => {
       const span = el('tspan', {
-        x: PAD_X,
+        x: labelX,
         y: PAD_Y + (index + 0.5) * font.row,
         'dominant-baseline': 'central',
       })
@@ -438,28 +568,37 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   function startRename(line: number, initial?: string, caret: 'all' | 'end' = 'all'): void {
     const node = findNode(outline, line)
     if (node === null) return
+    // いつも仮の中心を置くとき、中心（課題のテーマ）は本文に無いので名前を変えられない。空なら 1 つ目の子を足す
+    if (node.line === -1 && multiRoot) {
+      if (node.children.length === 0) {
+        selected = -1
+        startAdd('child')
+      }
+      return
+    }
     // 仮の中心は、本文が空のときだけ名前（＝ 1 行目）を書ける
     if (node.line === -1 && node.children.length > 0) return
     openDraft({
       text,
       line,
-      initial: initial ?? (node.line === -1 ? '' : node.label),
+      // 役割の印は出さず、中身だけを書き換える
+      initial: initial ?? (node.line === -1 ? '' : labelOf(node)),
       back: line,
       caret,
-      apply: (label) => renameNode(text, line, label),
+      apply: (label) => renameContent(text, line, label, multiRoot),
     })
   }
 
   function startAdd(kind: 'child' | 'sibling'): void {
     const node = findNode(outline, selected)
     if (node === null) return
-    // 本文が空（中心がまだ無い）なら、まず中心の名前
-    if (node.line === -1 && node.children.length === 0) {
+    // 本文が空（中心がまだ無い）なら、まず中心の名前（いつも仮の中心を置くときは、そのまま 1 つ目の子を足す）
+    if (node.line === -1 && node.children.length === 0 && !multiRoot) {
       startRename(-1)
       return
     }
     const make = kind === 'child' ? addChild : addSibling
-    const shaped = make(text, selected, m.draftLabel)
+    const shaped = make(text, selected, m.draftLabel, multiRoot)
     if (shaped === null) return
     // 畳んでいるノードに子を足すときは開く
     if (kind === 'child' || selected === outline.root.line) collapsed.delete(selected)
@@ -470,7 +609,7 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
       initial: '',
       back: from,
       caret: 'end',
-      apply: (label) => make(text, from, label),
+      apply: (label) => make(text, from, label, multiRoot),
     })
   }
 
@@ -505,6 +644,14 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   input.addEventListener('blur', () => {
     if (!destroyed) closeDraft(true, false)
   })
+
+  /** 選んでいる項目に役割を付ける（`null` は外す = メモにする）。付けてある役割をもう一度選んでも外れる。 */
+  function pickRole(mark: Mark | null): void {
+    const node = findNode(outline, selected)
+    if (node === null || !canSetRole(text, selected)) return
+    const next = mark !== null && roleOf(node)?.mark === mark ? null : mark
+    commit(setRole(text, selected, next, multiRoot), collapsed.has(selected) ? selected : null)
+  }
 
   // --- キー操作 ---
 
@@ -560,14 +707,17 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
       setZoom(key === '0' ? 1 : zoom * (key === '-' ? 1 / 1.2 : 1.2))
     } else if (mod) {
       handled = false
+    } else if (event.altKey && /^Digit[0-5]$/.test(event.code)) {
+      // 役割（Alt+1〜5 = P / TS / S / D / CS、Alt+0 = 外す）。Alt で字が変わる配列があるので、キーの場所で見る
+      pickRole(MARKS[Number(event.code.slice(5)) - 1] ?? null)
     } else if (event.altKey && key === 'ArrowUp') {
-      commit(moveAmongSiblings(text, selected, -1))
+      commit(moveAmongSiblings(text, selected, -1, multiRoot))
     } else if (event.altKey && key === 'ArrowDown') {
-      commit(moveAmongSiblings(text, selected, 1))
+      commit(moveAmongSiblings(text, selected, 1, multiRoot))
     } else if (event.altKey && key === 'ArrowRight') {
-      commit(indentNode(text, selected))
+      commit(indentNode(text, selected, multiRoot))
     } else if (event.altKey && key === 'ArrowLeft') {
-      commit(outdentNode(text, selected))
+      commit(outdentNode(text, selected, multiRoot))
     } else if (key === 'Tab' && !event.shiftKey) {
       startAdd('child')
     } else if (key === 'Enter' && !event.shiftKey) {
@@ -575,7 +725,7 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     } else if (key === 'F2') {
       startRename(selected)
     } else if (key === 'Delete' || key === 'Backspace') {
-      commit(removeNode(text, selected))
+      commit(removeNode(text, selected, multiRoot))
     } else if (key === ' ') {
       // 名前の編集。いちばん押しやすいキーを、いちばんよく使う操作に（XMind などと同じ）。今の名前に書き足す
       startRename(selected, undefined, 'end')
@@ -756,7 +906,10 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     if (drop && target !== null) {
       const parent = findNode(outline, target)
       collapsed.delete(target)
-      if (parent !== null && commit(moveNode(text, state.line, target, parent.children.length)))
+      if (
+        parent !== null &&
+        commit(moveNode(text, state.line, target, parent.children.length, multiRoot))
+      )
         return
     }
     render()
@@ -801,12 +954,14 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   onPress(addChildButton, () => startAdd('child'))
   onPress(addSiblingButton, () => startAdd('sibling'))
   onPress(renameButton, () => startRename(selected))
-  onPress(removeButton, () => commit(removeNode(text, selected)))
+  onPress(removeButton, () => commit(removeNode(text, selected, multiRoot)))
   onPress(toggleButton, () => toggle(selected))
   onPress(undoButton, () => restore(undo, redo))
   onPress(redoButton, () => restore(redo, undo))
   onPress(zoomOutButton, () => setZoom(zoom / 1.2))
   onPress(zoomInButton, () => setZoom(zoom * 1.2))
+  for (const { mark, button: b } of roleButtons) onPress(b, () => pickRole(mark))
+  onPress(noneButton, () => pickRole(null))
 
   // --- コピー・カット・ペースト ---
   //
@@ -819,7 +974,7 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   /** 選んだノードの部分木をクリップボードへ。入れたら true。 */
   function copyTo(event: ClipboardEvent): boolean {
     if (!mapFocused() || event.clipboardData === null) return false
-    const copied = copyText(text, selected)
+    const copied = copyText(text, selected, multiRoot)
     if (copied === null) return false
     event.clipboardData.setData('text/plain', copied)
     event.preventDefault()
@@ -830,7 +985,7 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   }
   const onCut = (event: ClipboardEvent) => {
     // 中心は消せないのでコピーだけになる（removeNode が null）
-    if (copyTo(event)) commit(removeNode(text, selected))
+    if (copyTo(event)) commit(removeNode(text, selected, multiRoot))
   }
   const onPaste = (event: ClipboardEvent) => {
     if (!mapFocused() || event.clipboardData === null) return
@@ -838,7 +993,10 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
     // 畳んでいるノードに貼ったら開く（貼ったものが見えるように）
     const before = collapsed.has(selected)
     collapsed.delete(selected)
-    if (!commit(pasteNodes(text, selected, event.clipboardData.getData('text/plain'))) && before) {
+    if (
+      !commit(pasteNodes(text, selected, event.clipboardData.getData('text/plain'), multiRoot)) &&
+      before
+    ) {
       collapsed.add(selected)
     }
   }

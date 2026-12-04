@@ -1,22 +1,23 @@
-import type { Assignment, CountRange } from '../../shared/assignment.js'
-import { countSentences, countWords, hasJapanese } from '../../shared/counting.js'
+import { type Assignment, type CountRange, isMultiParagraph } from '../../shared/assignment.js'
+import { countParagraphs, countSentences, countWords, hasJapanese } from '../../shared/counting.js'
 import type { CountKind } from '../../shared/i18n/ja.js'
 import { phraseToInsert } from '../../shared/insert.js'
 import { meterOf } from '../../shared/meter.js'
-import { outlineRoles } from '../../shared/outline-roles.js'
+import { readOutline } from '../../shared/outline-roles.js'
 import { routeHash } from '../../shared/route.js'
 import { MAX_TITLE_LENGTH } from '../../shared/types.js'
 import { h, replace } from '../dom.js'
 import { getLang, t } from '../i18n.js'
 import { setPhraseTarget } from '../phrase-target.js'
-import { roleNodes } from '../role-list.js'
+import { readingNodes } from '../role-list.js'
 import type { StageEditor } from '../stage-editor.js'
 import { assignmentBrief } from './brief.js'
 
 /**
  * STEP 3 下書き・推敲（`draft.txt`。英語のみ）。モックの編集画面（`decided.html`）。
  *
- * - 上: 語数・文数のメーター（課題の指定の幅を帯で示す）と課題の帯。日本語が混じっていれば注意
+ * - 上: 語数・文数のメーター（課題の指定の幅を帯で示す）と課題の帯。日本語が混じっていれば注意。
+ *   課題にパラグラフ数の指定があれば、パラグラフ数のメーターも並べる（パラグラフは空行で区切る。`docs/plans/archive/multi-paragraph-essay.md`）
  * - タイトルの欄（1 行。下書きの本文とは別の項目で、語数・文数には数えない。`docs/plans/archive/draft-title.md`）
  * - 下: 本文の欄と、右にアウトラインを構成の役割の色で並べたリスト（見るだけ。役割は `outline-roles.ts`）と「書き出し →」
  * - 本文の欄とアウトラインのリストの境のつまみを押すと、リストを右に閉じて本文の欄を広げられる（もう一度押すと開く。
@@ -102,15 +103,20 @@ function saveOutlineClosed(closed: boolean): void {
   }
 }
 
-function outlineList(id: string, outline: string): HTMLElement {
-  const items = outlineRoles(outline)
+function outlineList(id: string, outline: string, multi: boolean): HTMLElement {
+  const reading = readOutline(outline, multi)
+  // 並べるのは役割を付けた項目だけ。アウトラインはあっても役割が 1 つも無ければ、その旨を出す
   const body =
-    items.length === 0
+    reading.paragraphs.length === 0 && reading.items.length === 0
       ? [
-          h('p', { class: 'muted' }, t().draft.noOutline),
+          h(
+            'p',
+            { class: 'muted' },
+            outline.trim() === '' ? t().draft.noOutline : t().draft.noRoles,
+          ),
           h('a', { href: routeHash({ name: 'edit', id, stage: 'outline' }) }, t().draft.toOutline),
         ]
-      : roleNodes(items)
+      : readingNodes(reading)
   return h(
     'aside',
     { class: 'struct', 'aria-label': t().draft.outlineLabel },
@@ -162,6 +168,11 @@ export function renderDraftView(container: HTMLElement, options: DraftViewOption
   const { assignment } = options
   const words = meterBox('words', assignment.words)
   const sentences = meterBox('sentences', assignment.sentences)
+  // パラグラフ数のメーターは、課題に指定があるときだけ
+  const { paragraphs: wanted } = assignment
+  const paragraphs =
+    wanted.min === null && wanted.max === null ? null : meterBox('paragraphs', wanted)
+  const multi = isMultiParagraph(assignment)
   const warn = h('p', { class: 'draft-warn' })
 
   // 語数・文数は本文だけ（タイトルは数えない）。日本語の注意はタイトルも見る
@@ -169,6 +180,7 @@ export function renderDraftView(container: HTMLElement, options: DraftViewOption
     const text = paper.value
     words.update(countWords(text))
     sentences.update(countSentences(text))
+    paragraphs?.update(countParagraphs(text))
     replace(
       warn,
       hasJapanese(text)
@@ -197,7 +209,8 @@ export function renderDraftView(container: HTMLElement, options: DraftViewOption
   const paper = h('textarea', {
     class: 'paper',
     lang: 'en',
-    placeholder: 'In my opinion, …',
+    // 複数のパラグラフの文章は opinion とは限らないので、書き出しの例ではなく区切り方を出す
+    placeholder: multi ? t().draft.multiPlaceholder : 'In my opinion, …',
     'aria-label': t().draft.bodyLabel,
     oninput: () => {
       refresh()
@@ -233,7 +246,7 @@ export function renderDraftView(container: HTMLElement, options: DraftViewOption
     h(
       'div',
       { class: 'work-side' },
-      outlineList(options.id, options.outline),
+      outlineList(options.id, options.outline, multi),
       options.exportButton(),
     ),
   )
@@ -244,7 +257,13 @@ export function renderDraftView(container: HTMLElement, options: DraftViewOption
     h(
       'div',
       { class: 'draft' },
-      h('div', { class: 'meters' }, words.box, sentences.box),
+      h(
+        'div',
+        { class: paragraphs === null ? 'meters' : 'meters three' },
+        words.box,
+        sentences.box,
+        paragraphs?.box ?? null,
+      ),
       warn,
       assignmentBrief(options.id, assignment),
       work,

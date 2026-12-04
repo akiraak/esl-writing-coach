@@ -18,9 +18,12 @@ import {
   renameNode,
   subtreeRange,
 } from '../src/shared/outline.js'
+import { ESSAY, ESSAY_ORIGINAL } from './essay-fixture.js'
 
 /**
  * マインドマップのテキストと木（daily-note から移植したテスト）。**データは手で書いた架空のもの**（実データは使わない）。
+ * 例外は最後の multiRoot のテストの「実物の直し方」で、ユーザーの頼みで実物のアウトライン（`essay-fixture.ts`）を使う
+ * （`docs/plans/archive/multi-paragraph-essay.md`）。
  */
 
 /** 木を `名前(子, 子)` の形の文字列にする（比べやすいように）。 */
@@ -494,5 +497,71 @@ describe('copyText / pasteNodes（コピーと貼り付け）', () => {
     assert.equal(pasteNodes(lines('A', 'B'), -1, 'C')?.text, lines('A', 'B', 'C'))
     assert.equal(pasteNodes('a', 0, ' \n\n'), null)
     assert.equal(pasteNodes('a', 7, 'x'), null)
+  })
+})
+
+describe('multiRoot（いつも仮の中心を置く。複数のパラグラフの文章）', () => {
+  const M = true
+
+  it('字下げ 0 の行が 1 つでも、仮の中心の子になる', () => {
+    const { root } = parseOutline('A\n\tb', 'テーマ', M)
+    assert.equal(root.line, -1)
+    assert.equal(root.label, 'テーマ')
+    assert.deepEqual(
+      root.children.map((c) => [c.label, c.depth]),
+      [['A', 1]],
+    )
+    assert.equal(root.children[0]?.children[0]?.depth, 2)
+    // 渡さなければ今までどおり、その行が中心
+    assert.equal(parseOutline('A\n\tb', 'テーマ').root.line, 0)
+  })
+
+  it('空のマップで中心に子を足すと、1 つ目の字下げ 0 の行になる', () => {
+    assert.deepEqual(addChild('', -1, 'Advantage', M), { text: 'Advantage', line: 0 })
+  })
+
+  it('中心に子を足す・字下げ 0 の行で兄弟を足すと、次の字下げ 0 の行（2 つ目のパラグラフ）になる', () => {
+    const text = 'A\n\tTS: t'
+    assert.deepEqual(addChild(text, -1, 'B', M), { text: 'A\n\tTS: t\nB', line: 2 })
+    assert.deepEqual(addSibling(text, 0, 'B', M), { text: 'A\n\tTS: t\nB', line: 2 })
+    // 1 パラグラフの形式では今までどおり、中心の子になる
+    assert.deepEqual(addSibling(text, 0, 'B'), { text: 'A\n\tTS: t\n\tB', line: 2 })
+  })
+
+  it('字下げ 0 の行（パラグラフ）を消せる・並べ替えられる', () => {
+    const text = 'A\n\ta1\nB\n\tb1'
+    assert.deepEqual(removeNode(text, 0, M), { text: 'B\n\tb1', line: 0 })
+    assert.equal(removeNode('A\n\ta1', 0), null)
+    assert.deepEqual(removeNode('A\n\ta1', 0, M), { text: '', line: -1 })
+    assert.equal(moveAmongSiblings(text, 2, -1, M)?.text, 'B\n\tb1\nA\n\ta1')
+  })
+
+  it('パラグラフの子を 1 段浅くすると、新しい字下げ 0 の行になる（1 パラグラフの形式ではできない）', () => {
+    const text = 'A\n\tx\n\t\ty\n\tz'
+    assert.equal(outdentNode(text, 1), null)
+    assert.deepEqual(outdentNode(text, 1, M), { text: 'A\n\tz\nx\n\ty', line: 2 })
+    // 字下げ 0 の行は、それ以上浅くできない
+    assert.equal(outdentNode(text, 0, M), null)
+  })
+
+  it('1 段深くすると、前のパラグラフの中に入る', () => {
+    assert.equal(indentNode('A\nB\n\tb1', 1, M)?.text, 'A\n\tB\n\t\tb1')
+  })
+
+  it('中心に貼ると字下げ 0 の行になり、中心のコピーは本文全体', () => {
+    assert.equal(pasteNodes('A\n\ta1', -1, 'B\n  b1', M)?.text, 'A\n\ta1\nB\n\tb1')
+    assert.equal(copyText('A\n\ta1', -1, M), 'A\n\ta1')
+    assert.equal(copyText('A\n\ta1', 0, M), 'A\n\ta1')
+  })
+
+  it('実物の直し方: パラグラフを後ろから順に 1 段浅くして、残った題を消すと、字下げ 0 の行 = パラグラフの形になる', () => {
+    const lineOf = (text: string, row: string) => text.split('\n').indexOf(row)
+    let text = ESSAY_ORIGINAL
+    text = outdentNode(text, lineOf(text, '\tDisadvantage'), M)?.text ?? ''
+    text = outdentNode(text, lineOf(text, '\tAdvantage'), M)?.text ?? ''
+    assert.equal(text.split('\n')[0], 'Using Smartphone')
+    assert.equal(text.split('\n')[1], 'Advantage')
+    text = removeNode(text, 0, M)?.text ?? ''
+    assert.equal(text, ESSAY)
   })
 })

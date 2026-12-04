@@ -1,4 +1,4 @@
-import { parseAssignment, serializeAssignment } from '../../shared/assignment.js'
+import { isMultiParagraph, parseAssignment, serializeAssignment } from '../../shared/assignment.js'
 import { combineSaveStates, type SaveState } from '../../shared/autosave.js'
 import { type Route, routeHash } from '../../shared/route.js'
 import { summarizeStage } from '../../shared/stage-summary.js'
@@ -251,7 +251,17 @@ export function renderEdit(
     // タイトルにはタイルが無い（保存の状態はヘッダと、下書きのタイルの印に出す）
     const tileStage: Stage = s === 'title' ? 'draft' : s
     const tile = tiles[tileStage]
-    if (s !== 'title') replace(tile.summary, summarizeStage(s, editor.text, getLang()))
+    if (s !== 'title') {
+      const multi = isMultiParagraph(parseAssignment(editors.assignment.text))
+      replace(tile.summary, summarizeStage(s, editor.text, getLang(), multi))
+      // 課題のパラグラフ数が変わると、アウトラインのタイルの数え方（理由の数／パラグラフの数）も変わる
+      if (s === 'assignment') {
+        replace(
+          tiles.outline.summary,
+          summarizeStage('outline', editors.outline.text, getLang(), multi),
+        )
+      }
+    }
     const states =
       tileStage === 'draft' ? [editors.draft.state, editors.title.state] : [editor.state]
     const mark = markOf(combineSaveStates(states))

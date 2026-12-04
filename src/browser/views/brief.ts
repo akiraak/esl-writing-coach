@@ -14,6 +14,7 @@ export function assignmentBrief(id: string, assignment: Assignment): HTMLElement
   const counts = [
     describeCountRange(assignment.words, 'words', lang),
     describeCountRange(assignment.sentences, 'sentences', lang),
+    describeCountRange(assignment.paragraphs, 'paragraphs', lang),
   ]
     .filter((x) => x !== null)
     .join(t().brief.separator)

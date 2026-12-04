@@ -1,12 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { registerSecret } from '../log.js'
+import { isMultiParagraph } from '../shared/assignment.js'
 import type { IdeaSuggestions, OutlineReview, ThemeSuggestion } from '../shared/ideas.js'
 import {
   buildDraftChatMessages,
   type ChatMessage,
   DRAFT_CHAT_SCHEMA,
-  DRAFT_CHAT_SYSTEM,
   type DraftChatInput,
+  draftChatSystem,
   parseDraftAnswer,
 } from './draft-chat.js'
 import { AiApiError, AiRefusedError } from './errors.js'
@@ -23,17 +24,18 @@ import {
 } from './ideas.js'
 import {
   buildOutlineReviewPrompt,
+  isMultiParagraphs,
   OUTLINE_REVIEW_SCHEMA,
-  OUTLINE_SYSTEM,
   type OutlineReviewInput,
+  outlineSystem,
   parseOutlineReview,
 } from './outline-review.js'
 import {
   buildQuestionPrompt,
   parseAnswer,
   QUESTION_SCHEMA,
-  QUESTION_SYSTEM,
   type QuestionInput,
+  questionSystem,
 } from './questions.js'
 import {
   buildUserPrompt,
@@ -41,14 +43,15 @@ import {
   parseScoringOutput,
   type ScoringInput,
   type ScoringOutput,
-  SYSTEM_PROMPT,
+  scoringSystem,
 } from './scoring.js'
 import {
   buildTranslationPrompt,
+  isMultiDraft,
   parseTranslationOutput,
   TRANSLATION_SCHEMA,
-  TRANSLATION_SYSTEM,
   type TranslationInput,
+  translationSystem,
 } from './translation.js'
 
 /**
@@ -148,7 +151,7 @@ export function createAi(apiKey: string): Ai {
   return {
     async score(input) {
       const { text, model } = await callJson({
-        system: SYSTEM_PROMPT,
+        system: scoringSystem(isMultiParagraph(input.assignment)),
         user: buildUserPrompt(input),
         schema: OUTPUT_SCHEMA,
         effort: 'high',
@@ -175,7 +178,7 @@ export function createAi(apiKey: string): Ai {
     },
     async reviewOutline(input) {
       const { text } = await callJson({
-        system: OUTLINE_SYSTEM,
+        system: outlineSystem(isMultiParagraphs(input.paragraphs)),
         user: buildOutlineReviewPrompt(input),
         schema: OUTLINE_REVIEW_SCHEMA,
         effort: 'medium',
@@ -184,7 +187,7 @@ export function createAi(apiKey: string): Ai {
     },
     async answerQuestion(input) {
       const { text } = await callJson({
-        system: QUESTION_SYSTEM,
+        system: questionSystem(input.multi ?? false),
         user: buildQuestionPrompt(input),
         schema: QUESTION_SCHEMA,
         effort: 'medium',
@@ -193,7 +196,7 @@ export function createAi(apiKey: string): Ai {
     },
     async answerDraftQuestion(input) {
       const { text } = await callJson({
-        system: DRAFT_CHAT_SYSTEM,
+        system: draftChatSystem(isMultiParagraph(input.assignment)),
         user: buildDraftChatMessages(input),
         schema: DRAFT_CHAT_SCHEMA,
         effort: 'medium',
@@ -202,7 +205,7 @@ export function createAi(apiKey: string): Ai {
     },
     async translate(input) {
       const { text } = await callJson({
-        system: TRANSLATION_SYSTEM,
+        system: translationSystem(isMultiDraft(input.draft)),
         user: buildTranslationPrompt(input),
         schema: TRANSLATION_SCHEMA,
         effort: 'medium',

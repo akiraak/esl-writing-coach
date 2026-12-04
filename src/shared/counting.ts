@@ -6,6 +6,8 @@
  * - 文: `.`・`!`・`?`（続く引用符・括弧も含む）のあとに空白か本文の終わりが来たら文の終わり。
  *   敬称（`Mr.` など）は終わりにしない。`etc.`・`e.g.` などは次が大文字か本文の終わりのときだけ終わり。
  *   最後に句点の無い文があれば 1 文と数える。文字（英字・数字）を含まない切れ端は数えない
+ * - パラグラフ: **空行で区切った塊**（提出用のファイルの段落と同じ切り方。2026-12-04。`docs/plans/archive/multi-paragraph-essay.md`）。
+ *   文はパラグラフごとに数えて足す（句点の無いパラグラフの終わりが、次のパラグラフの文とつながらないように）
  */
 
 const WORD = /[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+|(?<=\d),\d{3}(?!\d))*/gu
@@ -26,8 +28,33 @@ export function countSentences(text: string): number {
   return splitSentences(text).length
 }
 
+/** パラグラフに分ける（空行で区切った塊。中の改行はそのまま、前後の空白は落とす。空の塊は捨てる）。 */
+export function splitParagraphs(text: string): string[] {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .map((block) => block.trim())
+    .filter((block) => block !== '')
+}
+
+export function countParagraphs(text: string): number {
+  return splitParagraphs(text).length
+}
+
 /** 文に分ける（切り方は上の文数の数え方と同じ。前後の空白は落とす）。日本語訳で文ごとに並べるのにも使う。 */
 export function splitSentences(text: string): string[] {
+  return splitSentencesByParagraph(text).flat()
+}
+
+/** パラグラフごとの文（日本語訳でパラグラフの切れ目を出すのに使う）。文の無いパラグラフは入れない。 */
+export function splitSentencesByParagraph(text: string): string[][] {
+  return splitParagraphs(text)
+    .map(splitBlock)
+    .filter((sentences) => sentences.length > 0)
+}
+
+/** 1 つのパラグラフを文に分ける。 */
+function splitBlock(text: string): string[] {
   const sentences: string[] = []
   const push = (piece: string) => {
     if (HAS_WORD.test(piece)) sentences.push(piece.trim())

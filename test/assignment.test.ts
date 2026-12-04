@@ -4,6 +4,7 @@ import {
   type Assignment,
   emptyAssignment,
   formatRange,
+  isMultiParagraph,
   isReversed,
   parseAssignment,
   parseRange,
@@ -25,6 +26,7 @@ const SAMPLE_VALUE: Assignment = {
   theme: 'Should students wear school uniforms?',
   words: { min: 120, max: 150 },
   sentences: { min: 8, max: 10 },
+  paragraphs: { min: null, max: null },
   conditions:
     '理由を 3 つ挙げ、First / Second / Finally を使う。\n結論で topic sentence を別の言葉で言い換える。',
 }
@@ -124,12 +126,14 @@ describe('serializeAssignment', () => {
         theme: 'B',
         words: { min: 120, max: null },
         sentences: { min: null, max: 10 },
+        paragraphs: { min: 2, max: 2 },
         conditions: '',
       },
       {
         theme: '',
         words: { min: 100, max: 100 },
         sentences: { min: null, max: null },
+        paragraphs: { min: 4, max: 5 },
         conditions: '## 見出し\n\n- a',
       },
     ]
@@ -139,5 +143,47 @@ describe('serializeAssignment', () => {
   it('崩れた形を読み直して書くと、決めた形に直る（内容は残る）', () => {
     const fixed = serializeAssignment(parseAssignment('先生のメモ\n# Theme\n- 語数: 100-120\n'))
     assert.equal(fixed, '# Theme\n\n- 語数: 100-120\n- 文数:\n\n## 条件\n\n先生のメモ\n')
+  })
+})
+
+describe('パラグラフ数（複数のパラグラフの文章）', () => {
+  const MULTI =
+    '# スマートフォンの使用\n\n- 語数:\n- 文数:\n- パラグラフ数: 2\n\n## 条件\n\nパラグラフを２つ。\n'
+
+  it('行があれば読み、書き出すと同じ本文に戻る', () => {
+    const parsed = parseAssignment(MULTI)
+    assert.deepEqual(parsed.paragraphs, { min: 2, max: 2 })
+    assert.equal(parsed.conditions, 'パラグラフを２つ。')
+    assert.equal(serializeAssignment(parsed), MULTI)
+  })
+
+  it('幅・全角・単位つきも読む', () => {
+    const of = (value: string) => parseAssignment(`# A\n- パラグラフ数: ${value}\n`).paragraphs
+    assert.deepEqual(of('4-5'), { min: 4, max: 5 })
+    assert.deepEqual(of('２'), { min: 2, max: 2 })
+    assert.deepEqual(of('2 パラグラフ'), { min: 2, max: 2 })
+    assert.deepEqual(of('3 paragraphs'), { min: 3, max: 3 })
+  })
+
+  it('指定が無ければ行を書かない（前からある課題の本文は 1 文字も変わらない）', () => {
+    assert.equal(serializeAssignment(parseAssignment(SAMPLE)), SAMPLE)
+    assert.ok(!serializeAssignment(emptyAssignment('A')).includes('パラグラフ数'))
+  })
+
+  it('読めない指定は条件に回す（消さない）', () => {
+    const parsed = parseAssignment('# A\n- パラグラフ数: 2 つくらい\n\n## 条件\n\nx\n')
+    assert.deepEqual(parsed.paragraphs, { min: null, max: null })
+    assert.equal(parsed.conditions, '- パラグラフ数: 2 つくらい\n\nx')
+  })
+
+  it('isMultiParagraph は上限（無ければ下限）が 2 以上のとき', () => {
+    const of = (value: string) =>
+      isMultiParagraph(parseAssignment(`# A\n- パラグラフ数: ${value}\n`))
+    assert.equal(isMultiParagraph(parseAssignment(SAMPLE)), false)
+    assert.equal(of('1'), false)
+    assert.equal(of('2'), true)
+    assert.equal(of('1-3'), true)
+    assert.equal(of('3-'), true)
+    assert.equal(of('-1'), false)
   })
 })

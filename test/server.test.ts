@@ -12,6 +12,7 @@ import { openDatabase } from '../src/paragraphs/database.js'
 import { createParagraphStore, type ParagraphStore } from '../src/paragraphs/store.js'
 import { CONTENT_SECURITY_POLICY } from '../src/server/guard.js'
 import { createAppHandler, listen } from '../src/server/server.js'
+import type { Assignment } from '../src/shared/assignment.js'
 import type { Feedback } from '../src/shared/feedback.js'
 import type { SavedAiResults } from '../src/shared/ideas.js'
 import type { Translation } from '../src/shared/translation.js'
@@ -711,5 +712,121 @@ describe('下書きの日本語訳', () => {
     assert.equal(res.status, 400)
     assert.equal(((await res.json()) as { error: string }).error, 'empty_draft')
     assert.equal((await fetch(`${base}/api/paragraphs/2026-11-08-none/translation`)).status, 404)
+  })
+})
+
+describe('複数のパラグラフの文章（課題のパラグラフ数が 2 以上）', () => {
+  const MULTI = '# Smartphones\n\n- 語数:\n- 文数:\n- パラグラフ数: 2\n\n## 条件\n'
+  const review = { summary: 'よい', findings: [] }
+  const postOutline = (body: unknown) =>
+    fetch(`${base}/api/ai/outline`, { method: 'POST', headers: WRITE, body: JSON.stringify(body) })
+
+  it('アウトラインの指摘: パラグラフ数の指定を渡し、入力と一緒に保存する（読めない指定は無いものとして）', async () => {
+    const received: unknown[] = []
+    ai = fakeAi({
+      async reviewOutline(input) {
+        received.push(input)
+        return review
+      },
+    })
+    const body = { id: ID, theme: 'T', conditions: 'C', outline: 'A\n\tTS: t' }
+    assert.equal((await postOutline({ ...body, paragraphs: '２' })).status, 200)
+    assert.deepEqual(received[0], {
+      theme: 'T',
+      conditions: 'C',
+      paragraphs: '2',
+      outline: 'A\n\tTS: t',
+    })
+    const got = (await (await fetch(`${base}/api/paragraphs/${ID}/ai`)).json()) as SavedAiResults
+    assert.equal(got.outline?.paragraphs, '2')
+    assert.equal((await postOutline({ ...body, paragraphs: 'たくさん' })).status, 200)
+    assert.deepEqual(received[1], { theme: 'T', conditions: 'C', outline: 'A\n\tTS: t' })
+  })
+
+  it('AI案への質問: 今の課題が複数のパラグラフなら multi を渡す', async () => {
+    const received: { multi?: boolean }[] = []
+    ai = fakeAi({
+      reviewOutline: async () => review,
+      async answerQuestion(input) {
+        received.push(input)
+        return '答え'
+      },
+    })
+    const ask = () =>
+      fetch(`${base}/api/paragraphs/${ID}/ai/outline/questions`, {
+        method: 'POST',
+        headers: WRITE,
+        body: JSON.stringify({ question: 'q' }),
+      })
+    assert.equal((await postOutline({ id: ID, theme: 'T', outline: 'A' })).status, 200)
+    assert.equal((await ask()).status, 200)
+    assert.equal(received[0]?.multi, undefined)
+    store.saveStage(ID, 'assignment', MULTI, store.readStage(ID, 'assignment').rev)
+    assert.equal((await ask()).status, 200)
+    assert.equal(received[1]?.multi, true)
+  })
+
+  it('採点・AI に質問: 課題のパラグラフ数をそのまま渡す', async () => {
+    let scored: { assignment: Assignment } | null = null
+    let asked: { assignment: Assignment } | null = null
+    ai = fakeAi({
+      async score(input) {
+        scored = input
+        return {
+          output: { scores: SCORES, strengths: [], findings: [], spellings: [] },
+          model: 'm',
+        }
+      },
+      async answerDraftQuestion(input) {
+        asked = input
+        return '答え'
+      },
+    })
+    store.saveStage(ID, 'assignment', MULTI, store.readStage(ID, 'assignment').rev)
+    store.saveStage(ID, 'draft', 'One.\n\nTwo.', null)
+    const score = await fetch(`${base}/api/paragraphs/${ID}/feedback`, {
+      method: 'POST',
+      headers: WRITE,
+      body: '{}',
+    })
+    assert.equal(score.status, 200)
+    assert.deepEqual((scored as { assignment: Assignment } | null)?.assignment.paragraphs, {
+      min: 2,
+      max: 2,
+    })
+    const chat = await fetch(`${base}/api/paragraphs/${ID}/draft/questions`, {
+      method: 'POST',
+      headers: WRITE,
+      body: JSON.stringify({ question: 'q' }),
+    })
+    assert.equal(chat.status, 200)
+    assert.deepEqual((asked as { assignment: Assignment } | null)?.assignment.paragraphs, {
+      min: 2,
+      max: 2,
+    })
+  })
+
+  it('日本語訳: 下書きが複数のパラグラフなら、文にパラグラフの番号を付ける（文はパラグラフごとに分ける）', async () => {
+    ai = fakeAi({
+      translate: async (input) => ({ title: '', sentences: input.sentences.map(() => '訳') }),
+    })
+    store.saveStage(
+      ID,
+      'draft',
+      'It is useful. We can call friends\n\nHowever, it wastes time.',
+      null,
+    )
+    const res = await fetch(`${base}/api/paragraphs/${ID}/translation`, {
+      method: 'POST',
+      headers: WRITE,
+      body: '{}',
+    })
+    assert.equal(res.status, 200)
+    const { translation } = (await res.json()) as { translation: Translation }
+    assert.deepEqual(translation.sentences, [
+      { en: 'It is useful.', paragraph: 1, ja: '訳' },
+      { en: 'We can call friends', paragraph: 1, ja: '訳' },
+      { en: 'However, it wastes time.', paragraph: 2, ja: '訳' },
+    ])
   })
 })

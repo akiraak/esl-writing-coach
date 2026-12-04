@@ -13,8 +13,15 @@ import {
   type ParagraphStore,
   StageConflictError,
 } from '../paragraphs/store.js'
-import { emptyAssignment, parseAssignment, serializeAssignment } from '../shared/assignment.js'
-import { splitSentences } from '../shared/counting.js'
+import {
+  emptyAssignment,
+  formatRange,
+  isMultiParagraph,
+  parseAssignment,
+  parseRange,
+  serializeAssignment,
+} from '../shared/assignment.js'
+import { splitSentencesByParagraph } from '../shared/counting.js'
 import { titleLine } from '../shared/export.js'
 import { type Feedback, parseFeedback, totalOf } from '../shared/feedback.js'
 import {
@@ -52,7 +59,7 @@ import { MAX_TITLE_LENGTH } from '../shared/types.js'
  * | `GET /api/review` | 振り返り: 採点のあるパラグラフごとの最新の採点とテーマ → `{ entries }`（集計はブラウザ。`src/shared/review.ts`） |
  * | `POST /api/ai/themes` `{ id?, hint }` | テーマの候補 → `{ themes }`（`hint` は分野・キーワード。空でもよい） |
  * | `POST /api/ai/ideas` `{ id?, theme, conditions }` | 賛成・反対の理由と例の候補 → `{ ideas }` |
- * | `POST /api/ai/outline` `{ id?, theme, conditions, outline }` | アウトラインへの指摘 → `{ review }`（アウトラインが空なら 400 `empty_outline`） |
+ * | `POST /api/ai/outline` `{ id?, theme, conditions, paragraphs?, outline }` | アウトラインへの指摘 → `{ review }`（アウトラインが空なら 400 `empty_outline`） |
  *
  * `/api/ai/*` に `id`（パラグラフ）を付けると、AI の呼び出しが終わったときにその AI案として保存する
  * （ブラウザが画面を離れていても残る。`docs/plans/archive/sqlite-storage.md`）。
@@ -245,7 +252,14 @@ async function askQuestion(
   if (history.length >= MAX_QUESTIONS) {
     throw new HttpError(400, 'too_many_questions', `質問は ${MAX_QUESTIONS} 回までです`)
   }
-  const answer = await ai.answerQuestion({ context, history, question })
+  // 前置きの言い方は、今の課題のパラグラフ数に合わせる
+  const multi = isMultiParagraph(parseAssignment(store.readStage(id, 'assignment').text))
+  const answer = await ai.answerQuestion({
+    context,
+    history,
+    question,
+    ...(multi ? { multi } : {}),
+  })
   // 答えを待つ間に AI案が出し直されていたら、元の結果が違うので残さない
   if (
     questionContext(readAiResults(store, id), kind)?.saved.createdAt !== context.saved.createdAt
@@ -337,7 +351,12 @@ async function translateParagraph(id: string, options: ApiOptions): Promise<Tran
   const { store } = options
   const ai = requireAi(options)
   const draft = store.readStage(id, 'draft').text
-  const sentences = splitSentences(draft)
+  // 文に分けるのはアプリ。複数のパラグラフ（空行で区切った塊）の下書きは、文にパラグラフの番号も持たせて画面で切れ目を出す
+  const blocks = splitSentencesByParagraph(draft)
+  const numbered = blocks.flatMap((block, index) =>
+    block.map((en) => (blocks.length > 1 ? { en, paragraph: index + 1 } : { en })),
+  )
+  const sentences = numbered.map((s) => s.en)
   if (sentences.length === 0) throw new HttpError(400, 'empty_draft', '下書きが空です')
   const title = titleLine(store.readStage(id, 'title').text)
   const translated = await ai.translate({ title, draft, sentences })
@@ -346,7 +365,7 @@ async function translateParagraph(id: string, options: ApiOptions): Promise<Tran
     translatedAt: nowOf(options),
     draft,
     title: title === '' ? null : { en: title, ja: translated.title },
-    sentences: sentences.map((en, i) => ({ en, ja: translated.sentences[i] ?? '' })),
+    sentences: numbered.map((s, i) => ({ ...s, ja: translated.sentences[i] ?? '' })),
   }
   // 最新の 1 回分だけを持つ
   store.saveTranslation(id, JSON.stringify(translation))
@@ -523,9 +542,15 @@ export async function handleApi(
       const ai = requireAi(options)
       const outline = stringField(body, 'outline', 20000)
       if (outline.trim() === '') throw new HttpError(400, 'empty_outline', 'アウトラインが空です')
+      // パラグラフ数の指定（課題の書式の `2`・`4-5`）。読めなければ指定なしとして扱う
+      const paragraphs = parseRange(stringField(body, 'paragraphs', 40))
       const input = {
         theme: stringField(body, 'theme', MAX_THEME_LENGTH),
         conditions: stringField(body, 'conditions', 4000),
+        // 指定があるときだけ持つ（指定の無い課題の入力・保存する形は今までと同じ）
+        ...(paragraphs === null || formatRange(paragraphs) === ''
+          ? {}
+          : { paragraphs: formatRange(paragraphs) }),
         outline,
       }
       const review = await ai.reviewOutline(input)
