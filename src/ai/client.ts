@@ -1,16 +1,14 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { registerSecret } from '../log.js'
 import { isMultiParagraph } from '../shared/assignment.js'
 import type { IdeaSuggestions, OutlineReview, ThemeSuggestion } from '../shared/ideas.js'
+import type { PracticeSpec, PracticeText } from '../shared/practice.js'
+import type { CallJson } from './call.js'
 import {
   buildDraftChatMessages,
-  type ChatMessage,
   DRAFT_CHAT_SCHEMA,
   type DraftChatInput,
   draftChatSystem,
   parseDraftAnswer,
 } from './draft-chat.js'
-import { AiApiError, AiRefusedError } from './errors.js'
 import {
   buildIdeasPrompt,
   buildThemesPrompt,
@@ -30,6 +28,18 @@ import {
   outlineSystem,
   parseOutlineReview,
 } from './outline-review.js'
+import {
+  buildPracticePrompt,
+  buildPracticeReviewPrompt,
+  PRACTICE_REVIEW_SCHEMA,
+  PRACTICE_SYSTEM,
+  type PracticeReviewInput,
+  type PracticeReviewOutput,
+  parsePracticeOutput,
+  parsePracticeReviewOutput,
+  practiceReviewSystem,
+  practiceSchema,
+} from './practice.js'
 import {
   buildQuestionPrompt,
   parseAnswer,
@@ -55,16 +65,13 @@ import {
 } from './translation.js'
 
 /**
- * Anthropic API の呼び出し（採点・アイデア出し・AI案への質問・STEP 3 の「AI に質問」・下書きの日本語訳。
+ * AI の機能（採点・アイデア出し・AI案への質問・STEP 3 の「AI に質問」・下書きの日本語訳・パーツの練習。
  * `docs/plans/archive/ai-scoring.md`・`ai-ideas.md`・`ai-followup-questions.md`・`draft-chat.md`）。
  *
  * - モデルは Claude Opus 5.5。採点は effort `high`（ぶれを抑える）、アイデア出しは `medium`（速さを取る）
- * - 出力は構造化出力（JSON スキーマ）。拒否されたら別のモデルでやり直す（サーバ側の `fallbacks: "default"`）。
- *   それでも拒否なら `AiRefusedError`、SDK の失敗・途中で切れたら `AiApiError`（API の層が SDK に依存しないように包む）
+ * - 呼び方は `callJson` で渡す: Claude Code（`claude-code.ts`。既定）か Anthropic API（`anthropic-api.ts`）
  * - 本文はログに出さない
  */
-
-export const AI_MODEL = 'claude-opus-5-5'
 
 export interface ScoringResult {
   output: ScoringOutput
@@ -86,68 +93,13 @@ export interface Ai {
   answerDraftQuestion(input: DraftChatInput): Promise<string>
   /** 下書き（とタイトル）の日本語訳（直訳に近く）。`sentences` の並びのとおりの訳を返す（返ってこなかった文は空）。 */
   translate(input: TranslationInput): Promise<{ title: string; sentences: string[] }>
+  /** パーツの練習のお題（1 か所を抜く短い文章）を 1 つ作る。 */
+  createPractice(spec: PracticeSpec): Promise<PracticeText>
+  /** 練習で書いた文を見る（役目を果たしているかと指摘。点数は付けない）。 */
+  reviewPractice(input: PracticeReviewInput): Promise<PracticeReviewOutput>
 }
 
-function describeApiError(error: unknown): string {
-  if (error instanceof Anthropic.AuthenticationError) return 'API キーが正しくありません'
-  if (error instanceof Anthropic.PermissionDeniedError)
-    return 'API キーにこのモデルを使う権限がありません'
-  if (error instanceof Anthropic.RateLimitError)
-    return '呼び出しが多すぎます。少し待ってからもう一度'
-  // APIConnectionError は APIError の子なので先に見る
-  if (error instanceof Anthropic.APIConnectionError) return 'Anthropic API に繋がりません'
-  if (error instanceof Anthropic.APIError)
-    return `Anthropic API が失敗しました（HTTP ${error.status}）`
-  return error instanceof Error ? error.message : String(error)
-}
-
-interface JsonRequest {
-  system: string
-  /** ユーザーのメッセージ 1 つ。続きの会話（「AI に質問」）のときはメッセージの並び。 */
-  user: string | ChatMessage[]
-  schema: { [key: string]: unknown }
-  effort: 'medium' | 'high'
-}
-
-export function createAi(apiKey: string): Ai {
-  registerSecret(apiKey)
-  const client = new Anthropic({ apiKey })
-
-  /** 1 回呼んで、構造化出力の JSON の文字列と、実際に答えたモデルを返す。 */
-  async function callJson(request: JsonRequest): Promise<{ text: string; model: string }> {
-    let response: Anthropic.Beta.BetaMessage
-    try {
-      response = await client.beta.messages.create({
-        model: AI_MODEL,
-        max_tokens: 16000,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        thinking: { type: 'adaptive' },
-        output_config: {
-          effort: request.effort,
-          format: { type: 'json_schema', schema: request.schema },
-        },
-        system: request.system,
-        messages:
-          typeof request.user === 'string'
-            ? [{ role: 'user', content: request.user }]
-            : request.user,
-      })
-    } catch (error) {
-      throw new AiApiError(describeApiError(error))
-    }
-    if (response.stop_reason === 'refusal') {
-      throw new AiRefusedError('安全のための判定で断られました（代わりのモデルでも）')
-    }
-    if (response.stop_reason === 'max_tokens') {
-      throw new AiApiError('結果が途中で切れました。もう一度お試しください')
-    }
-    const text = response.content
-      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-      .join('')
-    return { text, model: response.model }
-  }
-
+export function createAi(callJson: CallJson): Ai {
   return {
     async score(input) {
       const { text, model } = await callJson({
@@ -211,6 +163,24 @@ export function createAi(apiKey: string): Ai {
         effort: 'medium',
       })
       return parseTranslationOutput(text, input)
+    },
+    async createPractice(spec) {
+      const { text } = await callJson({
+        system: PRACTICE_SYSTEM,
+        user: buildPracticePrompt(spec),
+        schema: practiceSchema(spec.kind),
+        effort: 'medium',
+      })
+      return parsePracticeOutput(text, spec)
+    },
+    async reviewPractice(input) {
+      const { text } = await callJson({
+        system: practiceReviewSystem(input.question.kind),
+        user: buildPracticeReviewPrompt(input),
+        schema: PRACTICE_REVIEW_SCHEMA,
+        effort: 'medium',
+      })
+      return parsePracticeReviewOutput(text, input.answer)
     },
   }
 }

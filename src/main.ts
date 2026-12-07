@@ -1,7 +1,9 @@
 import type { Server } from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createAi } from './ai/client.js'
+import { createApiCaller } from './ai/anthropic-api.js'
+import { checkClaude, createClaudeCaller } from './ai/claude-code.js'
+import { type Ai, createAi } from './ai/client.js'
 import {
   BIND_HOST,
   ConfigError,
@@ -34,13 +36,32 @@ const webDir = path.join(projectDir, 'web')
 const bundleDir = path.join(distDir, 'browser')
 export const DEFAULT_DB_PATH = path.join(projectDir, 'data', 'esl-writing.db')
 
+/** AI を用意する。使えなければ理由を warn に出して null（ほかの機能は動く）。 */
+async function prepareAi(): Promise<Ai | null> {
+  const settings = loadAiConfig(process.env)
+  if (settings === null) {
+    log.warn('ESL_AI=api ですが ANTHROPIC_API_KEY が無いので、AI は使えません')
+    return null
+  }
+  if (settings.provider === 'api') {
+    log.info('AI: Anthropic API')
+    return createAi(createApiCaller(settings.apiKey))
+  }
+  try {
+    log.info(`AI: Claude Code ${await checkClaude(settings.command)}`)
+  } catch (error) {
+    log.warn(`Claude Code が動かないので、AI は使えません: ${describeError(error)}`)
+    return null
+  }
+  return createAi(createClaudeCaller({ command: settings.command }))
+}
+
 async function main(): Promise<void> {
   const port = parsePort(process.env['PORT']?.trim() || undefined)
   const dbPath = loadDbPath(process.env, projectDir, DEFAULT_DB_PATH)
   const db = openDatabase(dbPath)
   const store = createParagraphStore(db)
-  const aiSettings = loadAiConfig(process.env)
-  const ai = aiSettings === null ? null : createAi(aiSettings.apiKey)
+  const ai = await prepareAi()
   const handler = createAppHandler({ port, store, webDir, bundleDir, ai })
 
   const servers: Server[] = [await listen(handler, port, BIND_HOST)]
@@ -66,7 +87,6 @@ async function main(): Promise<void> {
     if (!(error instanceof ConfigError)) throw error
     log.warn(`Dropbox の設定が無いので、DB のバックアップはしません: ${error.message}`)
   }
-  if (ai === null) log.warn('ANTHROPIC_API_KEY が無いので、AI（採点・アイデア出し）は使えません')
   log.info(`開く: http://${FRIENDLY_NAME}:${port}/`)
 
   const stop = () => {

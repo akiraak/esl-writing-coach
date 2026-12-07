@@ -107,10 +107,10 @@ ESL（英語を第二言語として学ぶ）の授業で課されるパラグ�
 
 - **AI の採点と指摘**: 「採点する」ボタンで実行する（自動では走らせない）。アプリ内の固定基準で 100 点満点を付け、観点ごとの内訳も出す。指摘には観点ラベル・ヒント・**修正例の英文**を付ける（2026-11-11 ユーザーの決定。それまでは直した文を出さなかった。`docs/plans/archive/scoring-fix-sentences.md`。引用を直した英文で、引用の無い指摘は足す文の例か空。段落全体の書き直しは出さない）。**綴りの誤り（誤字）は指摘に 1 つずつ挙げず、「綴りの誤り」としてまとめて全部出す**（本文の綴り → 正しい綴り。2026-11-11。`docs/plans/archive/scoring-spellings.md`。本文に語として無い綴りは消す `dropUnknownSpellings`。振り返りには出さない）。本文に日本語が混じっていれば指摘する。結果は最新の 1 回分だけを持つ
   - 固定基準: 構成 30 / 内容 25 / 文法 20（綴りもここで見る） / 語彙・表現 15 / 課題の条件 10（観点ごとに見ることは `src/ai/scoring.ts` のプロンプト。合計はアプリが足す）
-  - 実装（2026-11-08。`docs/plans/archive/ai-scoring.md`）: 編集画面の右ペイン（AI）の「採点」のカード（STEP 3 で上に出る）。モデルは `claude-opus-5-5`・effort `high`、拒否されたらサーバ側の `fallbacks: "default"` で別のモデル。
+  - 実装（2026-11-08。`docs/plans/archive/ai-scoring.md`）: 編集画面の右ペイン（AI）の「採点」のカード（STEP 3 で上に出る）。モデルは `claude-opus-5-5`・effort `high`（呼び方は「技術スタック」の「AI」）。
     押したら手元の未保存を保存し終えてから、サーバが保存されている下書きと課題を読んで採点し、DB の `feedbacks` に書く（採点した本文も入れ、後で本文が変わったら知らせる）。
-    送るのは下書き・課題・アプリが数えた語数と文数だけ（アイデア・アウトラインは送らない）。`ANTHROPIC_API_KEY` が無ければ採点だけ使えない
-    **指摘の引用が本文に無ければ消す**（引用は直す前の文として修正例と並べるので、AI が直した形で引用したものは出さない。ヒントと修正例は残す。`dropUnquotable`）。API キーは daily-note と共用（2026-11-08 決定）
+    送るのは下書き・課題・アプリが数えた語数と文数だけ（アイデア・アウトラインは送らない）。AI が使えなければ AI の機能だけ使えない
+    **指摘の引用が本文に無ければ消す**（引用は直す前の文として修正例と並べるので、AI が直した形で引用したものは出さない。ヒントと修正例は残す。`dropUnquotable`）
 - **AI のアイデア出し**: テーマ候補、理由・例の候補を出す。アウトラインへは自動で書き込まない
   - 実装（2026-11-08。`docs/plans/archive/ai-ideas.md`）: 編集画面の右ペイン（AI）の「テーマの候補」「理由・例の候補」のカード（STEP 1 で上に出る。理由・例は STEP 2 でも）。テーマの候補は分野・キーワード（任意）から英語の問いと日本語訳（「課題のテーマにする」で書き換え）。
     理由・例の候補は課題のテーマと条件から、賛成・反対それぞれ理由 3 つと例を**日本語で**（英文は出さない。見るだけ。2026-11-09 にメモをなくしたので「メモに足す」を外した。マップに直接足すのは後で）。
@@ -145,6 +145,19 @@ ESL（英語を第二言語として学ぶ）の授業で課されるパラグ�
   - **文に分けるのはアプリ**（`src/shared/counting.ts` の `splitSentences`。文数の数え方と同じ切り方）。AI は番号ごとの訳を返し、画面は文ごとに「英文（本文そのまま）→ 訳」を番号つきで並べる
   - 最新の 1 回分を DB の `translations` に残す（訳した本文も入れ、後で本文が変わったら知らせる）
 - **表現集から下書きへの挿入**（2026-11-08 実装。`docs/plans/archive/insert-phrase.md`）: 学習ガイドの引き出しの表現集の表現を押すと、本文のカーソルの位置に入る（前後の空白は `src/shared/insert.ts`、Ctrl+Z で戻せる）。押せるのは下書き（STEP 3）を開いているときだけで、ほかの段階では見るだけの形。学習ガイド画面では押せない
+
+### パーツの練習
+
+2026-12-06（`docs/plans/archive/parts-practice.md`）。ヘッダの「練習」（`#/practice`・`#/practice/<番号>`。`src/browser/views/practice.ts`）。どのパラグラフの課題とも関係しない、独立した画面。
+
+- **お題 = 短い文章の 1 か所を空欄にしたもの**。前後を見ながらそこを英語で書く。抜いた元の文が「お手本（一例）」。
+  種類は TS / つなぎの TS（2 つ目のパラグラフの TS）/ S / D / CS（`src/shared/practice.ts`。文の並びは `shapeOf`。CS は CS の練習でだけ作る）
+- **お題は出題する前に AI が作る**（ユーザーの決定。固定の教材は置かない）。1 回の生成 = 1 つのお題。分野・抜く番号・つなぎ方はアプリが選び、最近のテーマ 20 個も渡す（`planPractice`）
+  - まだ書いていないお題があればそれを出す。**まだ書いていないお題を開いたら、同じ種類の次の 1 つを裏で作っておく**（`needsStock`。種類ごとに 1 つまで）。
+    AI を「押したときだけ呼ぶ」の例外はここだけ。同じ種類の生成が重なったら、サーバが 1 回にまとめる
+- **書いた後**: 「お手本と比べる」（AI なし。確かめることも出す）と「AI に見てもらう」（`できている` / `もう少し`、一言、指摘 3 つまで（引用・ヒント・修正例の英文）。点数は付けない。お手本と違っても前後に合えばよい）
+- **答えは 1 つのお題につき最新の 1 回分**。どちらかのボタンを押したときに保存し、押す前の書きかけはブラウザに覚える（`esl-writing.practice.<番号>`）。
+  まだ書いていないお題は「別のお題にする」で消せる
 
 ### 画面構成
 
@@ -196,6 +209,7 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
   - `ai_questions(paragraph_id, kind, seq, question, answer, created_at)`: AI案への質問と答え（版 2 で足した。AI案を出し直すとその種類の行を消す）
   - `draft_questions(paragraph_id, seq, question, answer, created_at)`: STEP 3 の「AI に質問」のやりとり（版 3 で足した。「はじめから」でそのパラグラフの行を消す）
   - `translations(paragraph_id, json, updated_at)`: 下書きの日本語訳の最新の結果（版 4 で足した。形は `src/shared/translation.ts`）
+  - `practice_questions(id, kind, json, created_at, answer, review_json, answered_at)`: パーツの練習のお題と最新の答え・AI の結果（版 5 で足した。`src/paragraphs/practice-store.ts`。パラグラフには属さない）
 - **競合の判定**: 段階の `rev` は保存のたびに 1 増える `version` の文字列。`rev` が合わなければ上書きせず 409（タブを 2 つ開いて書いたとき）。
   `rev` が null の保存は「まだ無いときだけ作る」
 - **削除は印を付けるだけ**（`deleted_at`）。一覧にも読み込みにも出さず、同じ id は使い回さない。戻すときは SQL で `deleted_at` を NULL にする
@@ -236,10 +250,10 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
   - 認証は付けないので、`127.0.0.1`（と `::1`）だけで待ち受ける
   - **開く名前は `http://esl-writing.localhost:3016`**（2026-11-08。project-manager の `project-manager.localhost:8200` にならう）。`*.localhost` はブラウザが自分の PC に向けるので設定は要らない。`127.0.0.1:3016` でも開ける
   - **安全チェック**（`src/server/guard.ts`。project-manager の `guard.ts` と同じ考え方）: Host が `127.0.0.1` / `localhost` / `esl-writing.localhost` のこのポートのときだけ受ける（DNS rebinding 対策）、Origin があれば同じオリジンだけ、書き込みは `X-ESL-Request: 1` と JSON が必須。CSP はインラインのスクリプト・スタイルを許さない
-  - API（`src/server/api.ts`）: `GET/POST /api/paragraphs`、`DELETE /api/paragraphs/:id`、`GET/PUT /api/paragraphs/:id/stages/:stage`（`:stage` は 3 つの段階と `title`）。保存の競合は 409 `{ error: 'conflict' }`。無いパラグラフは 404 `not_found`。一覧の各項目には課題のテーマ `theme` と最新の採点の要約 `score`（合計・採点した時刻・採点後に変わったか。採点が無ければ null。`src/shared/feedback.ts` の `listScoreOf`）を足す。AI の採点は `GET/POST /api/paragraphs/:id/feedback`、下書きの日本語訳は `GET/POST /api/paragraphs/:id/translation`、アイデア出しは `POST /api/ai/themes`・`POST /api/ai/ideas`、アウトラインの指摘は `POST /api/ai/outline`、保存した AI案（質問と答え、「AI に質問」のやりとり `draftQuestions` も）は `GET /api/paragraphs/:id/ai`、AI案への質問は `POST /api/paragraphs/:id/ai/:kind/questions`（`bad_question`・`no_result`・`too_many_questions` は 400、`result_changed` は 409）、STEP 3 の「AI に質問」は `POST /api/paragraphs/:id/draft/questions`（`bad_question`・`too_many_questions` は 400、`chat_changed` は 409）と `DELETE`（はじめから）（下書きが空 400 `empty_draft`・キーが無い 503 `ai_not_configured`・拒否 422 `ai_refusal`・API の失敗 502 `ai_error`）
+  - API（`src/server/api.ts`）: `GET/POST /api/paragraphs`、`DELETE /api/paragraphs/:id`、`GET/PUT /api/paragraphs/:id/stages/:stage`（`:stage` は 3 つの段階と `title`）。保存の競合は 409 `{ error: 'conflict' }`。無いパラグラフは 404 `not_found`。一覧の各項目には課題のテーマ `theme` と最新の採点の要約 `score`（合計・採点した時刻・採点後に変わったか。採点が無ければ null。`src/shared/feedback.ts` の `listScoreOf`）を足す。AI の採点は `GET/POST /api/paragraphs/:id/feedback`、下書きの日本語訳は `GET/POST /api/paragraphs/:id/translation`、アイデア出しは `POST /api/ai/themes`・`POST /api/ai/ideas`、アウトラインの指摘は `POST /api/ai/outline`、保存した AI案（質問と答え、「AI に質問」のやりとり `draftQuestions` も）は `GET /api/paragraphs/:id/ai`、AI案への質問は `POST /api/paragraphs/:id/ai/:kind/questions`（`bad_question`・`no_result`・`too_many_questions` は 400、`result_changed` は 409）、STEP 3 の「AI に質問」は `POST /api/paragraphs/:id/draft/questions`（`bad_question`・`too_many_questions` は 400、`chat_changed` は 409）と `DELETE`（はじめから）（下書きが空 400 `empty_draft`・AI が使えない 503 `ai_not_configured`・拒否 422 `ai_refusal`・AI の呼び出しの失敗 502 `ai_error`）。パーツの練習は `GET/POST /api/practice`（一覧・お題を作る）、`PUT/DELETE /api/practice/:id`（答え・未回答のお題を消す。回答済みは 409 `already_answered`）、`POST /api/practice/:id/review`（AI に見てもらう。待つ間に答えが変わったら 409 `answer_changed`）
   - Dropbox のトークン類（バックアップ用）と API キーは `.env` に置き、`node --env-file-if-exists=.env` で読む（daily-note と同じ）。`node:sqlite` の試験段階の警告は `--disable-warning=ExperimentalWarning` で消す（`run-server.sh`・`npm start`・`npm test`）
 - **画面**: ブラウザ側の素の TypeScript で描く 1 ページ（一覧・編集・学習ガイドを切り替える）。フレームワークは使わず、esbuild で束ねる
-  - 画面の切り替えは URL のハッシュ（`#/` = 一覧、`#/p/<id>/<stage>` = 編集、`#/guide` = 学習ガイド、`#/review` = 振り返り。`src/shared/route.ts`）。サーバが返すページは `/` だけ
+  - 画面の切り替えは URL のハッシュ（`#/` = 一覧、`#/p/<id>/<stage>` = 編集、`#/guide` = 学習ガイド、`#/review` = 振り返り、`#/practice` = パーツの練習。`src/shared/route.ts`）。サーバが返すページは `/` だけ
   - DOM は `src/browser/dom.ts` の `h()` で組み、本文などのデータは文字列ノードとして入れる（innerHTML は使わない）
   - 段階の切り替えはページ遷移なしで行う。3 つの段階の `rev` と未保存の状態はブラウザ側で持ち、段階ごとに自動保存する（`src/browser/views/edit.ts`。画面の入口は `View.navigate()` で作り直さずに済むかを聞く）
   - ヘッダの保存の状態は 3 つをまとめて 1 つ出し（競合 > 保存できません > 保存中 > 未保存 > 保存済み）、段階のタイルに段階ごとの状態の行（`src/shared/stage-summary.ts`）と保存の印を出す
@@ -247,12 +261,17 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
 - **書き直すもの**: 画面の描画と自動保存（daily-note はサーバで HTML を組む方式なので流用しない）
 - **テスト**: `node --test`。DOM を使わない部分（アウトライン・語数／文数の数え方・API の入出力など）を node で直接確かめる
 - **lint / 整形**: Biome
-- **AI**: `@anthropic-ai/sdk` をサーバ側で使い、API を足して右ペイン（AI）のカードに結果を描く（`src/ai/`。テストは偽の採点器で、実 API は叩かない）
+- **AI**: サーバから、この PC でログイン済みの **Claude Code（`claude -p`）** を呼ぶ（2026-12-06 ユーザーの決定。`docs/plans/archive/claude-code-backend.md`。サブスクリプションの利用枠を、普段の Claude Code と共通で使う）。
+  結果は右ペイン（AI）のカードと練習の画面に描く（`src/ai/`。テストは偽の AI・偽の `claude` で、本物は呼ばない）
+  - `.env` の `ESL_AI=api` で Anthropic API（`@anthropic-ai/sdk`・`ANTHROPIC_API_KEY`）に戻せる。**このアプリを公開・配布するときは API にする**（自分のログインを他の人に使わせてはいけない）
+  - `claude` には道具・MCP・設定・CLAUDE.md を読ませず、本文は標準入力で渡す。**環境変数の `ANTHROPIC_*` は渡さない**（あると API キーの方が使われる）。ログイン情報のファイルには触らない
+  - 起動時に `claude --version` が動かなければ AI なしで起動する。ログインが切れた・利用枠を使い切ったときは、呼んだときに理由を画面に出す（ログインし直すのは端末の `claude`）
+  - 「AI に質問」の続きの会話は、`<user>`・`<assistant>` で並べた 1 つのメッセージにして渡す（`claudeInput`。API のときは本物の会話）
 
 ### コードの置き場所
 
 - `src/config.ts`（環境変数）/ `src/log.ts`（トークンを伏せるログ）/ `src/dropbox/client.ts`（Dropbox API。daily-note から移植）
-- `src/ai/`: AI（`scoring.ts` = 採点、`ideas.ts` = アイデア出し・`outline-review.ts` = アウトラインの指摘・`questions.ts` = AI案への質問・`draft-chat.ts` = STEP 3 の「AI に質問」・`translation.ts` = 下書きの日本語訳のプロンプト・出力のスキーマと検証の純関数、`client.ts` = SDK の呼び出し（共通）、`errors.ts`）
+- `src/ai/`: AI（`scoring.ts` = 採点、`ideas.ts` = アイデア出し・`outline-review.ts` = アウトラインの指摘・`questions.ts` = AI案への質問・`draft-chat.ts` = STEP 3 の「AI に質問」・`translation.ts` = 下書きの日本語訳のプロンプト・出力のスキーマと検証の純関数、`practice.ts` = パーツの練習、`client.ts` = 機能ごとの呼び出し、`claude-code.ts`・`anthropic-api.ts` = 呼び方（共通の型は `call.ts`）、`errors.ts`）
 - `src/paragraphs/`: 保存層。`database.ts`（DB を開く・表）、`store.ts`（一覧・段階の読み書き・作成・削除・採点・AI案。競合は `StageConflictError`）、`naming.ts`、`backup.ts`（Dropbox へのバックアップ）
 - `src/server/`: `server.ts`（HTTP サーバ・画面のファイル）、`api.ts`（JSON API）、`guard.ts`（安全チェック・CSP）。起動は `src/main.ts`
 - `src/shared/`: サーバとブラウザで共有する型と定数（`types.ts`）、画面の切り替え（`route.ts`）、課題の書式（`assignment.ts`）、自動保存（`autosave.ts`）、タイルの状態の行（`stage-summary.ts`）、アウトライン（`outline.ts`・`mindmap-layout.ts`。daily-note から移植）。Node にも DOM にも依存しない
@@ -278,7 +297,7 @@ project-manager はフォアグラウンドで動き続ける前提で回すの�
 | `npm run lint` / `npm run lint:fix` | Biome |
 | `npm run db:backup` | DB を今すぐ Dropbox にバックアップする（変わっていなくても上げる） |
 
-環境変数は `.env.example` を参照。`.env` はコミットしない。DB の場所は `ESL_DB_PATH`（既定 `data/esl-writing.db`）。バックアップ用の Dropbox の 3 つの値は daily-note の `.env` から写す（リフレッシュトークンを取り直すときは daily-note の `npm run dropbox:auth`）。AI の採点には `ANTHROPIC_API_KEY`。
+環境変数は `.env.example` を参照。`.env` はコミットしない。DB の場所は `ESL_DB_PATH`（既定 `data/esl-writing.db`）。バックアップ用の Dropbox の 3 つの値は daily-note の `.env` から写す（リフレッシュトークンを取り直すときは daily-note の `npm run dropbox:auth`）。AI は `ESL_AI`（既定 `claude`。`claude` が PATH に無ければ `ESL_CLAUDE_PATH`。`api` なら `ANTHROPIC_API_KEY`）。
 
 ## 開発管理画面
 

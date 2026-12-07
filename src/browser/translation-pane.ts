@@ -68,7 +68,7 @@ export function createTranslationPanel(options: TranslationPanelOptions): Transl
       !loaded
         ? t().loading
         : !configured
-          ? t().ai.noApiKey
+          ? t().ai.notConfigured
           : busy
             ? m.slow
             : noDraft

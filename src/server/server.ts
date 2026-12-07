@@ -22,7 +22,7 @@ export interface AppOptions {
   /** esbuild の出力（app.js）の場所。 */
   bundleDir: string
   today?: () => string
-  /** AI（採点・アイデア出し。`ANTHROPIC_API_KEY` が無ければ null）。 */
+  /** AI。使えなければ null。 */
   ai?: Ai | null
   now?: () => string
 }

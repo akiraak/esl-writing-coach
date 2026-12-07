@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
  * - 表の形は `SCHEMA_VERSION` で持ち、上げるときは `migrate()` に足す
  */
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 const SCHEMA_V1 = `
 CREATE TABLE paragraphs (
@@ -79,6 +79,19 @@ CREATE TABLE translations (
 );
 `
 
+/** 版 5（2026-12-06）: パーツの練習のお題と、その最新の答え（`docs/plans/archive/parts-practice.md`）。 */
+const SCHEMA_V5 = `
+CREATE TABLE practice_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  answer TEXT,
+  review_json TEXT,
+  answered_at TEXT
+);
+`
+
 /** `BEGIN IMMEDIATE` 〜 `COMMIT`。投げたら `ROLLBACK`。 */
 export function transaction<T>(db: DatabaseSync, run: () => T): T {
   db.exec('BEGIN IMMEDIATE')
@@ -119,6 +132,7 @@ function migrate(db: DatabaseSync): void {
     if (version < 2) db.exec(SCHEMA_V2)
     if (version < 3) db.exec(SCHEMA_V3)
     if (version < 4) db.exec(SCHEMA_V4)
+    if (version < 5) db.exec(SCHEMA_V5)
     writeMeta(db, 'schema_version', String(SCHEMA_VERSION))
   })
 }

@@ -50,6 +50,7 @@ describe('DB の版', () => {
         DROP TABLE ai_questions;
         DROP TABLE draft_questions;
         DROP TABLE translations;
+        DROP TABLE practice_questions;
         UPDATE meta SET value = '1' WHERE key = 'schema_version';
         INSERT INTO paragraphs (id, created_on, created_at) VALUES ('2026-11-11-old', '2026-11-11', '2026-11-11T00:00:00.000Z');
       `)
@@ -81,6 +82,7 @@ describe('DB の版', () => {
       v2.exec(`
         DROP TABLE draft_questions;
         DROP TABLE translations;
+        DROP TABLE practice_questions;
         UPDATE meta SET value = '2' WHERE key = 'schema_version';
       `)
       v2.close()
@@ -105,16 +107,40 @@ describe('DB の版', () => {
       createParagraphStore(v3).addDraftQuestion(id, 'q', 'a')
       v3.exec(`
         DROP TABLE translations;
+        DROP TABLE practice_questions;
         UPDATE meta SET value = '3' WHERE key = 'schema_version';
       `)
       v3.close()
       const db = openDatabase(file)
-      assert.equal(readMeta(db, 'schema_version'), '4')
+      assert.equal(readMeta(db, 'schema_version'), String(SCHEMA_VERSION))
       const store = createParagraphStore(db)
       assert.equal(store.readDraftQuestions(id).length, 1)
       assert.equal(store.readTranslation(id), null)
       store.saveTranslation(id, '{}')
       assert.equal(store.readTranslation(id), '{}')
+      db.close()
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('版 4 の DB を開くと、データを残したまま版 5（練習の表）に上がる', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
+    try {
+      const file = path.join(dir, 'v4.db')
+      const v4 = openDatabase(file)
+      const id = createParagraphStore(v4).createParagraph('2026-12-06', 'Old', assignment('Old'))
+      createParagraphStore(v4).saveTranslation(id, '{}')
+      v4.exec(`
+        DROP TABLE practice_questions;
+        UPDATE meta SET value = '4' WHERE key = 'schema_version';
+      `)
+      v4.close()
+      const db = openDatabase(file)
+      assert.equal(readMeta(db, 'schema_version'), '5')
+      const store = createParagraphStore(db)
+      assert.equal(store.readTranslation(id), '{}')
+      assert.deepEqual(store.listPractice(), [])
       db.close()
     } finally {
       await rm(dir, { recursive: true, force: true })

@@ -194,7 +194,10 @@ const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
  * AI が誤りを直した形で引用したものは出さない。
  * 空白の違いだけは許す。
  */
-export function dropUnquotable(findings: readonly Finding[], draft: string): Finding[] {
+export function dropUnquotable<T extends { quote: string }>(
+  findings: readonly T[],
+  draft: string,
+): T[] {
   const text = squash(draft)
   return findings.map((f) =>
     f.quote === '' || text.includes(squash(f.quote)) ? f : { ...f, quote: '' },

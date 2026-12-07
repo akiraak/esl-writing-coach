@@ -189,6 +189,7 @@ const TRANSLATED: Readonly<Record<string, readonly string[]>> = {
   'src/browser/views/guide.ts': [],
   'src/browser/views/review.ts': [],
   'src/shared/review.ts': [],
+  'src/browser/views/practice.ts': [],
 }
 
 describe('直書きの日本語', () => {

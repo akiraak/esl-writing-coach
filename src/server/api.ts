@@ -34,6 +34,13 @@ import {
   MAX_QUESTIONS,
   type SavedAiResults,
 } from '../shared/ideas.js'
+import {
+  isPracticeKind,
+  MAX_PRACTICE_ANSWER,
+  type PracticeKind,
+  type PracticeQuestion,
+  planPractice,
+} from '../shared/practice.js'
 import type { ReviewEntry } from '../shared/review.js'
 import { parseTranslation, type Translation } from '../shared/translation.js'
 import { MAX_TITLE_LENGTH } from '../shared/types.js'
@@ -70,8 +77,18 @@ import { MAX_TITLE_LENGTH } from '../shared/types.js'
  * 「AI に質問」（`docs/plans/archive/draft-chat.md`）: 空・長すぎる 400 `bad_question`、回数の上限 400 `too_many_questions`、
  * 答えを待つ間にやりとりが変わった（はじめからにした・別のタブで聞いた）409 `chat_changed`（質問は残さない）。下書きが空でも聞ける。
  *
+ * パーツの練習（`docs/plans/archive/parts-practice.md`。どのパラグラフにも属さない）:
+ *
+ * | メソッド・パス | 内容 |
+ * |---|---|
+ * | `GET /api/practice` | 今までのお題と答え（新しい順）→ `{ questions, aiConfigured }` |
+ * | `POST /api/practice` `{ kind }` | お題を 1 つ作って保存する → `{ question }`（種類が違えば 400 `bad_kind`。同じ種類を作っている途中なら、それを待って同じものを返す） |
+ * | `PUT /api/practice/:id` `{ answer }` | 答えを保存する → `{ question }`（空 400 `empty_answer`・長すぎる 400 `bad_answer`） |
+ * | `POST /api/practice/:id/review` `{ answer }` | 答えを保存して AI に見てもらい、結果を保存する → `{ question }`（待つ間に答えが変わったら残さず 409 `answer_changed`） |
+ * | `DELETE /api/practice/:id` | まだ書いていないお題を消す（もう書いたものは 409 `already_answered`） |
+ *
  * 無いパラグラフは 404 `not_found`。
- * AI のエラー: キーが無い 503 `ai_not_configured` / 拒否 422 `ai_refusal` / API の失敗 502 `ai_error`。採点・日本語訳で下書きが空なら 400 `empty_draft`
+ * AI のエラー: AI が使えない 503 `ai_not_configured` / 拒否 422 `ai_refusal` / API の失敗 502 `ai_error`。採点・日本語訳で下書きが空なら 400 `empty_draft`
  *
  * **本文はログに出さない**（パス・ステータスまで）。
  */
@@ -139,7 +156,7 @@ export function localDate(now: Date = new Date()): string {
 
 export interface ApiOptions {
   store: ParagraphStore
-  /** AI（採点・アイデア出し）。`ANTHROPIC_API_KEY` が無ければ null。 */
+  /** AI。使えなければ null（`src/main.ts` の `prepareAi`）。 */
   ai?: Ai | null
   /** 採点の時刻。差し替えられるのはテストのため。 */
   now?: () => string
@@ -155,11 +172,13 @@ const TRANSLATION = /^\/api\/paragraphs\/([^/]+)\/translation$/
 const AI_RESULTS = /^\/api\/paragraphs\/([^/]+)\/ai$/
 const AI_QUESTIONS = /^\/api\/paragraphs\/([^/]+)\/ai\/([^/]+)\/questions$/
 const DRAFT_QUESTIONS = /^\/api\/paragraphs\/([^/]+)\/draft\/questions$/
+const PRACTICE = /^\/api\/practice\/(\d{1,9})$/
+const PRACTICE_REVIEW = /^\/api\/practice\/(\d{1,9})\/review$/
 
 function requireAi(options: ApiOptions): Ai {
   const ai = options.ai ?? null
   if (ai === null) {
-    throw new HttpError(503, 'ai_not_configured', 'ANTHROPIC_API_KEY が設定されていません')
+    throw new HttpError(503, 'ai_not_configured', 'AI の準備ができていません')
   }
   return ai
 }
@@ -373,6 +392,64 @@ async function translateParagraph(id: string, options: ApiOptions): Promise<Tran
   return translation
 }
 
+/** 作っている途中のお題（種類ごとに 1 つ）。作り置きと「次のお題」が重なっても、AI を呼ぶのは 1 回にする。 */
+const creatingPractice = new WeakMap<ParagraphStore, Map<PracticeKind, Promise<PracticeQuestion>>>()
+
+/** 練習のお題を 1 つ作って保存する。 */
+function createPractice(kind: PracticeKind, options: ApiOptions): Promise<PracticeQuestion> {
+  const { store } = options
+  const ai = requireAi(options)
+  const creating = creatingPractice.get(store) ?? new Map()
+  creatingPractice.set(store, creating)
+  const running = creating.get(kind)
+  if (running !== undefined) return running
+  const created = ai
+    .createPractice(planPractice(kind, store.listPractice()))
+    .then((text) => {
+      const question = store.addPractice(kind, text)
+      log.info(`練習のお題: ${question.id}（${kind}）`)
+      return question
+    })
+    .finally(() => creating.delete(kind))
+  creating.set(kind, created)
+  return created
+}
+
+function requirePractice(store: ParagraphStore, id: number): PracticeQuestion {
+  const question = store.readPractice(id)
+  if (question === null) throw new HttpError(404, 'not_found', `お題がありません: ${id}`)
+  return question
+}
+
+/** 練習の答えを保存する（前と同じなら書かない）。 */
+function savePracticeAnswer(id: number, body: unknown, store: ParagraphStore): PracticeQuestion {
+  const question = requirePractice(store, id)
+  const answer = stringField(body, 'answer', MAX_PRACTICE_ANSWER).trim()
+  if (answer === '') throw new HttpError(400, 'empty_answer', '文が空です')
+  if (answer === question.answer) return question
+  store.savePracticeAnswer(id, answer)
+  log.info(`練習の答えを保存: ${id}`)
+  return requirePractice(store, id)
+}
+
+/** 練習の答えを保存して、AI に見てもらう。 */
+async function reviewPractice(
+  id: number,
+  body: unknown,
+  options: ApiOptions,
+): Promise<PracticeQuestion> {
+  const { store } = options
+  // AI が使えなくても・失敗しても、書いた文は残す
+  const question = savePracticeAnswer(id, body, store)
+  const answer = question.answer ?? ''
+  const output = await requireAi(options).reviewPractice({ question, answer })
+  if (!store.savePracticeReview(id, { ...output, answer, reviewedAt: nowOf(options) })) {
+    throw new HttpError(409, 'answer_changed', '答えが変わったので、結果は残していません')
+  }
+  log.info(`練習を見る: ${id}（${output.ok ? 'できている' : 'もう少し'}）`)
+  return requirePractice(store, id)
+}
+
 /** `/api/` のリクエストを処理する。 */
 export async function handleApi(
   req: IncomingMessage,
@@ -519,6 +596,51 @@ export async function handleApi(
     if (m !== null) {
       if (method !== 'GET') throw new HttpError(405, 'method_not_allowed', '使えないメソッドです')
       sendJson(res, 200, readAiResults(store, decodeURIComponent(m[1] ?? '')))
+      return
+    }
+
+    if (pathname === '/api/practice') {
+      if (method === 'GET') {
+        sendJson(res, 200, {
+          questions: store.listPractice(),
+          aiConfigured: (options.ai ?? null) !== null,
+        })
+        return
+      }
+      if (method === 'POST') {
+        const body = await readJson(req)
+        const kind = isRecord(body) ? body['kind'] : undefined
+        if (!isPracticeKind(kind)) throw new HttpError(400, 'bad_kind', '練習の種類が不正です')
+        sendJson(res, 201, { question: await createPractice(kind, options) })
+        return
+      }
+      throw new HttpError(405, 'method_not_allowed', '使えないメソッドです')
+    }
+
+    m = PRACTICE.exec(pathname)
+    if (m !== null) {
+      const id = Number(m[1])
+      if (method === 'PUT') {
+        sendJson(res, 200, { question: savePracticeAnswer(id, await readJson(req), store) })
+        return
+      }
+      if (method !== 'DELETE') {
+        throw new HttpError(405, 'method_not_allowed', '使えないメソッドです')
+      }
+      if (!store.deleteUnansweredPractice(id)) {
+        requirePractice(store, id)
+        throw new HttpError(409, 'already_answered', 'もう書いたお題は消せません')
+      }
+      log.info(`練習のお題を削除: ${id}`)
+      res.writeHead(204, { 'cache-control': 'no-store' }).end()
+      return
+    }
+
+    m = PRACTICE_REVIEW.exec(pathname)
+    if (m !== null) {
+      if (method !== 'POST') throw new HttpError(405, 'method_not_allowed', '使えないメソッドです')
+      const body = await readJson(req)
+      sendJson(res, 200, { question: await reviewPractice(Number(m[1]), body, options) })
       return
     }
 

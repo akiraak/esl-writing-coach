@@ -236,6 +236,8 @@ export const MODEL: ModelParagraph = {
 export interface PhraseGroup {
   /** 役割の色（つなぎの言葉は役割に属さないので null）。 */
   role: Role | null
+  /** パラグラフをつなぐ表現（つなぎの TS の練習で出す）。 */
+  linking?: true
   title: Localized
   /** 表現と日本語の意味（意味はどちらの UI でも日本語）。 */
   phrases: readonly { en: string; ja: string }[]
@@ -340,6 +342,7 @@ export const PHRASES: readonly PhraseGroup[] = [
   },
   {
     role: null,
+    linking: true,
     title: { ja: 'パラグラフをつなぐ', en: 'Linking paragraphs' },
     phrases: [
       { en: 'On the one hand,', ja: '一方では（On the other hand, と組で使う）' },

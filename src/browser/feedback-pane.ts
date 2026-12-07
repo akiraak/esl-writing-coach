@@ -75,7 +75,7 @@ export function createFeedbackPanel(options: FeedbackPanelOptions): FeedbackPane
       !loaded
         ? t().loading
         : !configured
-          ? t().ai.noApiKey
+          ? t().ai.notConfigured
           : busy
             ? m.slow
             : empty

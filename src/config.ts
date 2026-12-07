@@ -87,15 +87,24 @@ export function loadDropboxConfig(env: Env = process.env): DropboxSettings {
   }
 }
 
-export interface AiSettings {
-  apiKey: string
-}
+/** AI の呼び方。`claude` = ログイン済みの Claude Code（`command` は実行ファイル）、`api` = Anthropic API。 */
+export type AiSettings =
+  | { provider: 'claude'; command: string }
+  | { provider: 'api'; apiKey: string }
 
 /**
- * AI の採点の設定（`ANTHROPIC_API_KEY`）。無ければ null（AI の機能だけが使えず、ほかは動く）。
+ * AI の設定（`ESL_AI`。既定は `claude`。`docs/plans/archive/claude-code-backend.md`）。
+ * `api` で `ANTHROPIC_API_KEY` が無ければ null（AI の機能だけが使えず、ほかは動く）。
  * キーはログで伏せるよう呼び出し側で `registerSecret` する。
  */
 export function loadAiConfig(env: Env = process.env): AiSettings | null {
+  const provider = read(env, 'ESL_AI') ?? 'claude'
+  if (provider === 'claude') {
+    return { provider, command: read(env, 'ESL_CLAUDE_PATH') ?? 'claude' }
+  }
+  if (provider !== 'api') {
+    throw new ConfigError(`ESL_AI が不正です: ${provider}（claude か api）`)
+  }
   const apiKey = read(env, 'ANTHROPIC_API_KEY')
-  return apiKey === undefined ? null : { apiKey }
+  return apiKey === undefined ? null : { provider, apiKey }
 }

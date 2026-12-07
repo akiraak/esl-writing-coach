@@ -7,6 +7,7 @@ import type {
   SavedAiResults,
   ThemeSuggestion,
 } from '../shared/ideas.js'
+import type { PracticeKind, PracticeQuestion } from '../shared/practice.js'
 import type { ReviewEntry } from '../shared/review.js'
 import type { Translation } from '../shared/translation.js'
 import type {
@@ -83,7 +84,7 @@ export async function saveStage(
 
 export interface FeedbackState {
   feedback: Feedback | null
-  /** サーバに ANTHROPIC_API_KEY があるか。 */
+  /** サーバで AI を使えるか。 */
   aiConfigured: boolean
 }
 
@@ -103,7 +104,7 @@ export async function scoreParagraph(id: string): Promise<Feedback> {
 
 export interface TranslationState {
   translation: Translation | null
-  /** サーバに ANTHROPIC_API_KEY があるか。 */
+  /** サーバで AI を使えるか。 */
   aiConfigured: boolean
 }
 
@@ -194,4 +195,37 @@ export async function askDraftQuestion(id: string, question: string): Promise<Ai
 /** 「AI に質問」のやりとりを消す（はじめから）。 */
 export async function clearDraftQuestions(id: string): Promise<void> {
   await request<void>('DELETE', `/api/paragraphs/${encodeURIComponent(id)}/draft/questions`)
+}
+
+/** パーツの練習（`docs/plans/archive/parts-practice.md`）。 */
+export interface PracticeState {
+  questions: PracticeQuestion[]
+  /** サーバで AI を使えるか。 */
+  aiConfigured: boolean
+}
+
+const practicePath = (id: number) => `/api/practice/${id}`
+
+export function readPractice(): Promise<PracticeState> {
+  return request<PracticeState>('GET', '/api/practice')
+}
+
+/** お題を 1 つ作る（同じ種類を作っている途中なら、それを待って同じものが返る）。 */
+export async function createPractice(kind: PracticeKind): Promise<PracticeQuestion> {
+  return (await request<{ question: PracticeQuestion }>('POST', '/api/practice', { kind })).question
+}
+
+export async function savePracticeAnswer(id: number, answer: string): Promise<PracticeQuestion> {
+  return (await request<{ question: PracticeQuestion }>('PUT', practicePath(id), { answer }))
+    .question
+}
+
+export async function reviewPractice(id: number, answer: string): Promise<PracticeQuestion> {
+  return (
+    await request<{ question: PracticeQuestion }>('POST', `${practicePath(id)}/review`, { answer })
+  ).question
+}
+
+export async function deletePractice(id: number): Promise<void> {
+  await request<void>('DELETE', practicePath(id))
 }

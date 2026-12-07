@@ -55,11 +55,21 @@ describe('loadDropboxConfig', () => {
 })
 
 describe('loadAiConfig', () => {
-  it('ANTHROPIC_API_KEY があれば読み、無い・空なら null', () => {
-    assert.deepEqual(loadAiConfig({ ANTHROPIC_API_KEY: ' sk-ant-test ' }), {
+  it('既定は Claude Code（API キーがあっても）。場所は ESL_CLAUDE_PATH', () => {
+    assert.deepEqual(loadAiConfig({}), { provider: 'claude', command: 'claude' })
+    assert.deepEqual(loadAiConfig({ ANTHROPIC_API_KEY: 'sk', ESL_CLAUDE_PATH: '/x/claude' }), {
+      provider: 'claude',
+      command: '/x/claude',
+    })
+  })
+
+  it('ESL_AI=api は API キーを読み、無い・空なら null。知らない値は ConfigError', () => {
+    assert.deepEqual(loadAiConfig({ ESL_AI: 'api', ANTHROPIC_API_KEY: ' sk-ant-test ' }), {
+      provider: 'api',
       apiKey: 'sk-ant-test',
     })
-    assert.equal(loadAiConfig({}), null)
-    assert.equal(loadAiConfig({ ANTHROPIC_API_KEY: '  ' }), null)
+    assert.equal(loadAiConfig({ ESL_AI: 'api' }), null)
+    assert.equal(loadAiConfig({ ESL_AI: 'api', ANTHROPIC_API_KEY: '  ' }), null)
+    assert.throws(() => loadAiConfig({ ESL_AI: 'gpt' }), ConfigError)
   })
 })

@@ -8,6 +8,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Ai } from '../src/ai/client.js'
 import type { DraftChatInput } from '../src/ai/draft-chat.js'
 import { AiApiError, AiRefusedError } from '../src/ai/errors.js'
+import { parsePracticeOutput } from '../src/ai/practice.js'
 import { openDatabase } from '../src/paragraphs/database.js'
 import { createParagraphStore, type ParagraphStore } from '../src/paragraphs/store.js'
 import { CONTENT_SECURITY_POLICY } from '../src/server/guard.js'
@@ -15,6 +16,7 @@ import { createAppHandler, listen } from '../src/server/server.js'
 import type { Assignment } from '../src/shared/assignment.js'
 import type { Feedback } from '../src/shared/feedback.js'
 import type { SavedAiResults } from '../src/shared/ideas.js'
+import type { PracticeQuestion, PracticeSpec } from '../src/shared/practice.js'
 import type { Translation } from '../src/shared/translation.js'
 import type { ParagraphListItem } from '../src/shared/types.js'
 
@@ -41,6 +43,8 @@ const fakeAi = (methods: Partial<Ai>): Ai => ({
   answerQuestion: () => Promise.reject(new Error('answerQuestion は呼ばれないはず')),
   answerDraftQuestion: () => Promise.reject(new Error('answerDraftQuestion は呼ばれないはず')),
   translate: () => Promise.reject(new Error('translate は呼ばれないはず')),
+  createPractice: () => Promise.reject(new Error('createPractice は呼ばれないはず')),
+  reviewPractice: () => Promise.reject(new Error('reviewPractice は呼ばれないはず')),
   ...methods,
 })
 
@@ -828,5 +832,133 @@ describe('複数のパラグラフの文章（課題のパラグラフ数が 2 �
       { en: 'We can call friends', paragraph: 1, ja: '訳' },
       { en: 'However, it wastes time.', paragraph: 2, ja: '訳' },
     ])
+  })
+})
+
+describe('パーツの練習', () => {
+  const body = { ts: 'A.', s1: 'B.', d1: 'C.', s2: 'D.', d2: 'E.' }
+  const output = JSON.stringify({ theme: 'Pets', first: body, second: body, hint: 'ヒント' })
+  const create = (kind: unknown) =>
+    fetch(`${base}/api/practice`, {
+      method: 'POST',
+      headers: WRITE,
+      body: JSON.stringify({ kind }),
+    })
+  const remove = (id: number) =>
+    fetch(`${base}/api/practice/${id}`, { method: 'DELETE', headers: WRITE })
+
+  it('お題を作って保存し、次は最近のテーマを渡す', async () => {
+    const specs: PracticeSpec[] = []
+    ai = fakeAi({
+      async createPractice(spec) {
+        specs.push(spec)
+        return parsePracticeOutput(output, spec)
+      },
+    })
+    const res = await create('link')
+    assert.equal(res.status, 201)
+    const { question } = (await res.json()) as { question: PracticeQuestion }
+    assert.equal(question.kind, 'link')
+    assert.equal(question.answer, null)
+    assert.equal((await create('topic')).status, 201)
+    assert.deepEqual(specs[0]?.recentThemes, [])
+    assert.deepEqual(specs[1]?.recentThemes, ['Pets'])
+    const list = (await (await fetch(`${base}/api/practice`)).json()) as {
+      questions: PracticeQuestion[]
+      aiConfigured: boolean
+    }
+    assert.equal(list.aiConfigured, true)
+    assert.deepEqual(
+      list.questions.map((q) => q.kind),
+      ['topic', 'link'],
+    )
+    assert.deepEqual(list.questions[1], question)
+  })
+
+  it('同じ種類の生成が重なったら AI を呼ぶのは 1 回で、同じお題を返す', async () => {
+    let calls = 0
+    let finish = () => {}
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    ai = fakeAi({
+      async createPractice(spec) {
+        calls += 1
+        await gate
+        return parsePracticeOutput(output, spec)
+      },
+    })
+    const both = Promise.all([create('topic'), create('topic')])
+    // 2 つとも届いてから終わらせる
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    finish()
+    const ids = await Promise.all(
+      (await both).map(
+        async (r) => ((await r.json()) as { question: PracticeQuestion }).question.id,
+      ),
+    )
+    assert.equal(calls, 1)
+    assert.equal(ids[0], ids[1])
+    assert.equal(store.listPractice().length, 1)
+  })
+
+  it('失敗したら行を作らず、もう一度作れる。種類が違えば 400、キーが無ければ 503', async () => {
+    assert.equal((await create('topic')).status, 503)
+    ai = fakeAi({ createPractice: () => Promise.reject(new AiApiError('x')) })
+    assert.equal((await create('topic')).status, 502)
+    assert.deepEqual(store.listPractice(), [])
+    assert.equal((await create('essay')).status, 400)
+    ai = fakeAi({ createPractice: async (spec) => parsePracticeOutput(output, spec) })
+    assert.equal((await create('topic')).status, 201)
+  })
+
+  it('答えを保存し、AI に見てもらった結果も残す。キーが無くても答えは残る', async () => {
+    ai = fakeAi({ createPractice: async (spec) => parsePracticeOutput(output, spec) })
+    await create('topic')
+    const id = store.listPractice()[0]?.id ?? 0
+    const send = (method: string, path: string, answer: unknown) =>
+      fetch(`${base}/api/practice/${path}`, {
+        method,
+        headers: WRITE,
+        body: JSON.stringify({ answer }),
+      })
+    assert.equal((await send('PUT', `${id}`, '  ')).status, 400)
+    assert.equal((await send('PUT', `${id}`, 'x'.repeat(1001))).status, 400)
+    assert.equal((await send('PUT', '999', 'x')).status, 404)
+    assert.equal((await send('PUT', `${id}`, ' First. ')).status, 200)
+    assert.equal(store.readPractice(id)?.answer, 'First.')
+    ai = null
+    assert.equal((await send('POST', `${id}/review`, 'Second.')).status, 503)
+    assert.equal(store.readPractice(id)?.answer, 'Second.')
+
+    const result = { ok: true, comment: 'よい', findings: [] }
+    ai = fakeAi({ reviewPractice: async () => result })
+    const res = await send('POST', `${id}/review`, 'Second.')
+    const { question } = (await res.json()) as { question: PracticeQuestion }
+    const review = { ...result, answer: 'Second.', reviewedAt: '2026-11-08T03:00:00.000Z' }
+    assert.deepEqual(question.review, review)
+
+    // 待つ間に答えが変わったら、前の結果のまま
+    ai = fakeAi({
+      async reviewPractice() {
+        store.savePracticeAnswer(id, 'Changed.')
+        return { ...result, ok: false }
+      },
+    })
+    assert.equal((await send('POST', `${id}/review`, 'Third.')).status, 409)
+    assert.deepEqual(store.readPractice(id)?.review, review)
+  })
+
+  it('まだ書いていないお題だけ消せる', async () => {
+    ai = fakeAi({ createPractice: async (spec) => parsePracticeOutput(output, spec) })
+    await create('topic')
+    await create('topic')
+    const [second, first] = store.listPractice()
+    assert.ok(first && second)
+    assert.equal((await remove(first.id)).status, 204)
+    assert.equal((await remove(first.id)).status, 404)
+    store.savePracticeAnswer(second.id, 'My answer.')
+    assert.equal((await remove(second.id)).status, 409)
+    assert.equal(store.readPractice(second.id)?.answer, 'My answer.')
   })
 })
