@@ -9,7 +9,7 @@ describe('parseRoute', () => {
     assert.deepEqual(parseRoute('#/guide'), { name: 'guide' })
     assert.deepEqual(parseRoute('#/review'), { name: 'review' })
     assert.deepEqual(parseRoute('#/practice'), { name: 'practice' })
-    assert.deepEqual(parseRoute('#/practice/12'), { name: 'practice-question', id: 12 })
+    assert.deepEqual(parseRoute('#/practice/12'), { name: 'practice-entry', id: 12 })
   })
 
   it('#/p/<id>/<stage> は編集。段階を省けば課題', () => {
@@ -51,7 +51,7 @@ describe('parseRoute', () => {
       { name: 'guide' },
       { name: 'review' },
       { name: 'practice' },
-      { name: 'practice-question', id: 3 },
+      { name: 'practice-entry', id: 3 },
       { name: 'edit', id: '2026-11-08-a', stage: 'outline' },
     ]
     for (const route of routes) assert.deepEqual(parseRoute(routeHash(route)), route)

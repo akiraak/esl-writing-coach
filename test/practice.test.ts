@@ -3,172 +3,147 @@ import { describe, it } from 'node:test'
 import { AiOutputError } from '../src/ai/errors.js'
 import {
   buildPracticePrompt,
-  buildPracticeReviewPrompt,
+  buildPracticeReplyPrompt,
   parsePracticeOutput,
-  parsePracticeReviewOutput,
-  practiceReviewSystem,
-  practiceSchema,
+  parsePracticeReplyOutput,
 } from '../src/ai/practice.js'
 import {
+  guideOf,
   needsStock,
   nextPractice,
-  PRACTICE_FIELDS,
-  PRACTICE_KINDS,
-  type PracticeKind,
-  parsePracticeText,
+  nextStep,
+  PRACTICE_BATCH,
+  type PracticeRole,
+  parsePracticeTopic,
+  parsePracticeTurns,
   planPractice,
-  practicePhrases,
-  shapeOf,
-  targetsOf,
 } from '../src/shared/practice.js'
 
-const BODY = { ts: 'Topic.', s1: 'S one.', d1: 'D one.', s2: 'S two.', d2: 'D two.' }
+const entry = (id: number, writtenAt: string | null = null) => ({ id, writtenAt })
+const parts = (...roles: PracticeRole[]) => roles.map((role) => ({ role, text: 'x' }))
 
-function outputOf(kind: PracticeKind): Record<string, unknown> {
-  return {
-    theme: 'Pets',
-    first: kind === 'conclusion' ? { ...BODY, cs: 'End.' } : { ...BODY },
-    ...(kind === 'link' ? { second: { ...BODY, ts: 'Linking topic.' } } : {}),
-    hint: '言うこと',
-  }
-}
-
-describe('お題の形', () => {
-  it('抜く所の役割は種類どおり。CS は CS の練習にだけある', () => {
-    const roles = { topic: 'topic', link: 'topic', support: 'reason', detail: 'example' }
-    for (const kind of PRACTICE_KINDS) {
-      const shape = shapeOf(kind)
-      for (const t of targetsOf(kind)) {
-        assert.equal(
-          shape[t.paragraph]?.[t.sentence],
-          kind === 'conclusion' ? 'conclusion' : roles[kind],
-        )
-      }
-      assert.equal(shape.flat().includes('conclusion'), kind === 'conclusion')
+describe('書く順番', () => {
+  it('サポート → detail → 2 つ目のサポート → detail → 結論 → できあがり', () => {
+    const order: PracticeRole[] = ['reason', 'example', 'reason', 'example', 'conclusion']
+    for (const [i, role] of order.entries()) {
+      assert.equal(nextStep(parts(...order.slice(0, i))), role)
     }
-    assert.equal(targetsOf('link')[0]?.paragraph, 1)
+    assert.equal(nextStep(parts(...order)), null)
   })
 
-  it('最近の分野を避け、S・D は 1 番も 2 番も選ばれる。テーマは 20 個まで渡す', () => {
-    const recent = Array.from({ length: 30 }, (_, i) => ({
-      theme: `T${i}`,
-      field: PRACTICE_FIELDS[i % PRACTICE_FIELDS.length] as string,
-    }))
-    const low = planPractice('support', recent, () => 0)
-    const high = planPractice('support', recent, () => 0.999)
-    assert.equal(low.field, PRACTICE_FIELDS[7])
-    assert.equal(low.target.sentence, 1)
-    assert.equal(high.target.sentence, 3)
-    assert.equal(low.recentThemes.length, 20)
-    assert.equal(low.recentThemes[0], 'T0')
+  it('指示は次の文に合わせる。1 つ目のサポートでは、お題の「すること」を出す', () => {
+    const topic = { task: '利点を 1 つ挙げてください。' }
+    assert.match(guideOf(topic, [])?.ja ?? '', /^利点を 1 つ挙げてください。/)
+    assert.match(guideOf(topic, parts('reason'))?.instruction ?? '', /detail/)
+    assert.match(guideOf(topic, parts('reason', 'example'))?.starter ?? '', /^Second/)
+    assert.equal(guideOf(topic, parts('conclusion')), null)
+  })
+})
+
+describe('お題の順番と補充', () => {
+  it('まだ書いていないもののうち、いちばん前に作ったものを出す', () => {
+    assert.equal(nextPractice([entry(5), entry(3), entry(1, 'x')])?.id, 3)
+    assert.equal(nextPractice([entry(1, 'x')]), null)
+  })
+
+  it('まだ書いていないお題が 3 つ以下になったら補充する', () => {
+    assert.equal(needsStock([entry(1), entry(2), entry(3), entry(4, 'x')]), true)
+    assert.equal(needsStock([entry(1), entry(2), entry(3), entry(4)]), false)
   })
 })
 
 describe('お題の生成', () => {
-  it('プロンプトに分野・抜く所・最近のテーマが入る', () => {
-    const recent = [{ theme: 'School lunches', field: '学校生活' }]
-    const link = buildPracticePrompt(planPractice('link', recent, () => 0))
-    assert.match(link, /空欄にする所: second の ts/)
-    assert.match(link, /対比/)
-    assert.match(link, /- School lunches/)
-    const detail = buildPracticePrompt(planPractice('detail', [], () => 0.999))
-    assert.match(detail, /空欄にする所: first の d2/)
-    assert.match(detail, new RegExp(`分野: ${PRACTICE_FIELDS.at(-1)}`))
-    assert.doesNotMatch(detail, /最近使ったテーマ/)
-  })
-
-  it('スキーマは種類の形に合わせる', () => {
-    assert.deepEqual(practiceSchema('topic')['required'], ['theme', 'first', 'hint'])
-    assert.deepEqual(practiceSchema('link')['required'], ['theme', 'first', 'second', 'hint'])
-    assert.match(JSON.stringify(practiceSchema('conclusion')), /"cs"/)
-    assert.doesNotMatch(JSON.stringify(practiceSchema('topic')), /"cs"/)
-  })
-
-  it('出力をお題にし、保存した JSON から同じものを読める', () => {
-    for (const kind of PRACTICE_KINDS) {
-      const spec = planPractice(kind, [], () => 0)
-      const text = parsePracticeOutput(JSON.stringify(outputOf(kind)), spec)
-      assert.deepEqual(
-        text.paragraphs.map((p) => p.map((s) => s.role)),
-        shapeOf(kind),
-      )
-      assert.deepEqual(parsePracticeText(kind, JSON.stringify(text)), text)
+  it('分野は重ならずに選び、最近のものは 40 個まで渡す', () => {
+    for (const random of [() => 0, () => 0.5, () => 0.999]) {
+      const { items } = planPractice([], random)
+      assert.equal(new Set(items.map((i) => i.field)).size, PRACTICE_BATCH)
     }
+    const spec = planPractice(Array.from({ length: 50 }, (_, i) => `T${i}.`))
+    assert.equal(spec.recent.length, 40)
+    const prompt = buildPracticePrompt(spec)
+    assert.ok(prompt.includes(`1. ${spec.items[0]?.field} ／ 利点`))
+    assert.match(prompt, /- T0\./)
+    assert.doesNotMatch(buildPracticePrompt(planPractice([])), /最近の/)
   })
 
-  it('足りない文・日本語の混じった英文は受け取らない', () => {
-    const spec = planPractice('topic', [], () => 0)
-    const good = outputOf('topic')
-    for (const bad of [
-      'not json',
-      JSON.stringify({ ...good, first: { ...BODY, d2: ' ' } }),
-      JSON.stringify({ ...good, first: { ...BODY, s1: 'ペット are cute.' } }),
-      JSON.stringify({ ...good, first: undefined }),
-      JSON.stringify({ ...good, hint: '' }),
-    ]) {
+  it('使えないもの・重なるものを落とす。1 つも残らなければ受け取らない', () => {
+    const spec = planPractice(['Cooking is fun.'])
+    const good = { topic: 'Cities have advantages.', ja: '訳', task: 'する。' }
+    const out = (topics: unknown) => JSON.stringify({ topics })
+    assert.deepEqual(
+      parsePracticeOutput(
+        out([
+          good,
+          { ...good, topic: 'cities have advantages.' },
+          { ...good, topic: 'Cooking is fun.' },
+          { ...good, topic: '都市 is good.' },
+          { ...good, topic: 'Pets are good.', task: ' ' },
+          null,
+        ]),
+        spec,
+      ),
+      [good],
+    )
+    for (const bad of ['x', '[]', out([]), out(undefined)]) {
       assert.throws(() => parsePracticeOutput(bad, spec), AiOutputError)
     }
   })
-
-  it('壊れた保存は null', () => {
-    assert.equal(parsePracticeText('topic', '{'), null)
-    assert.equal(parsePracticeText('topic', '{"paragraphs":[],"target":{}}'), null)
-  })
 })
 
-describe('次のお題', () => {
-  const q = (id: number, kind: PracticeKind, answer: string | null) => ({ id, kind, answer })
+describe('書いた文への返事', () => {
+  const out = (value: object) => JSON.stringify({ comment: 'よい', parts: [], tips: [], ...value })
+  const support = { role: 'support', text: 'First, food is cheap.' }
+  const detail = { role: 'detail', text: 'For example, I ate takoyaki.' }
 
-  it('その種類の未回答のうち、いちばん前に作ったもの', () => {
-    const list = [q(5, 'topic', null), q(4, 'link', null), q(3, 'topic', null), q(1, 'topic', 'x')]
-    assert.equal(nextPractice(list, 'topic')?.id, 3)
-    assert.equal(nextPractice(list, 'topic', 3)?.id, 5)
-    assert.equal(nextPractice(list, 'detail'), null)
-  })
-
-  it('作り置きは、未回答のお題を開いていて、ほかに未回答が無いときだけ', () => {
-    const open = q(3, 'topic', null)
-    assert.equal(needsStock([open, q(2, 'link', null)], open), true)
-    assert.equal(needsStock([open, q(4, 'topic', null)], open), false)
-    const answered = q(1, 'topic', 'x')
-    assert.equal(needsStock([answered], answered), false)
-  })
-
-  it('どの種類にも使える表現がある', () => {
-    for (const kind of PRACTICE_KINDS) assert.equal(practicePhrases(kind).length, 1, kind)
-    assert.equal(practicePhrases('link')[0]?.title.en, 'Linking paragraphs')
-    assert.equal(practicePhrases('detail')[0]?.role, 'example')
-  })
-})
-
-describe('書いた文を見る', () => {
-  it('抜いた所は空欄にして、お手本は一例として渡す', () => {
-    const spec = planPractice('link', [], () => 0)
-    const text = parsePracticeOutput(JSON.stringify(outputOf('link')), spec)
-    const prompt = buildPracticeReviewPrompt({
-      question: { kind: 'link', ...text },
-      answer: 'My sentence.',
+  it('ここまでのパラグラフと今書く文を、授業の呼び方で渡す', () => {
+    const prompt = buildPracticeReplyPrompt({
+      topic: 'Topic.',
+      parts: [{ role: 'reason', text: 'First, A.' }],
+      step: 'example',
+      text: 'I ate 安い food.',
     })
-    assert.match(prompt, /パラグラフ 2\nTS: ＿＿＿\nS1: S one\./)
-    assert.match(prompt, /お手本（一例）\nLinking topic\./)
-    assert.match(prompt, /<answer>\nMy sentence\.\n<\/answer>/)
-    for (const kind of PRACTICE_KINDS) assert.match(practiceReviewSystem(kind), /お手本は一例/)
+    assert.match(prompt, /topic sentence: Topic\.\nsupport: First, A\./)
+    assert.match(prompt, /## 今書く文\ndetail\n/)
+    assert.match(prompt, /<text>\nI ate 安い food\.\n<\/text>/)
   })
 
-  it('書いた文に無い引用は消し、指摘は 3 つまで', () => {
-    const finding = (quote: string) => ({ quote, hint: 'h', fix: 'f' })
-    const out = parsePracticeReviewOutput(
-      JSON.stringify({
-        ok: false,
-        comment: 'もう少し',
-        findings: ['I has', 'I have', '', 'dog'].map(finding),
-      }),
-      'I has a dog.',
+  it('サポートの所では、サポートと detail に分けられる。tips は 4 つまで', () => {
+    const reply = parsePracticeReplyOutput(
+      out({ parts: [support, detail], tips: ['a', ' ', 'b', 'c', 'd', 'e'] }),
+      'reason',
     )
     assert.deepEqual(
-      out.findings.map((f) => f.quote),
-      ['I has', '', ''],
+      reply.parts.map((p) => p.role),
+      ['reason', 'example'],
     )
-    assert.throws(() => parsePracticeReviewOutput('{"comment":"x"}', 'a'), AiOutputError)
+    assert.deepEqual(reply.tips, ['a', 'b', 'c', 'd'])
+  })
+
+  it('文にできなかったときは空。役割の並びが違う・日本語が残るときは受け取らない', () => {
+    assert.deepEqual(parsePracticeReplyOutput(out({}), 'reason').parts, [])
+    const bad: [object, PracticeRole][] = [
+      [{ parts: [detail] }, 'reason'],
+      [{ parts: [support, support] }, 'reason'],
+      [{ parts: [detail, support] }, 'example'],
+      [{ parts: [{ ...support, text: '安い food.' }] }, 'reason'],
+      [{ parts: [{ ...support, role: 'reason' }] }, 'reason'],
+      [{ comment: '' }, 'reason'],
+    ]
+    for (const [value, step] of bad) {
+      assert.throws(() => parsePracticeReplyOutput(out(value), step), AiOutputError)
+    }
+  })
+})
+
+describe('保存した JSON', () => {
+  it('同じものを読める。壊れていれば null', () => {
+    const topic = { topic: 'T.', ja: '訳', task: 'する。' }
+    const turns = [{ text: 'a', comment: 'b', parts: parts('reason'), tips: ['c'] }]
+    assert.deepEqual(parsePracticeTopic(JSON.stringify(topic)), topic)
+    assert.deepEqual(parsePracticeTurns(JSON.stringify(turns)), turns)
+    for (const bad of ['{', '[1]', '{}']) {
+      assert.equal(parsePracticeTopic(bad), null)
+      assert.equal(parsePracticeTurns(bad), null)
+    }
   })
 })

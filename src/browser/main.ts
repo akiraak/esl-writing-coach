@@ -6,7 +6,7 @@ import { STATIC_VIEW, type View } from './view.js'
 import { renderEdit } from './views/edit.js'
 import { renderGuide } from './views/guide.js'
 import { renderList } from './views/list.js'
-import { renderPractice, renderPracticeQuestion } from './views/practice.js'
+import { renderPractice } from './views/practice.js'
 import { renderReview } from './views/review.js'
 
 /**
@@ -62,10 +62,10 @@ function render(rebuild = false): void {
       current = renderReview(app, previousSaved)
       break
     case 'practice':
-      current = renderPractice(app)
+      current = renderPractice(app, null)
       break
-    case 'practice-question':
-      current = renderPracticeQuestion(app, route.id)
+    case 'practice-entry':
+      current = renderPractice(app, route.id)
       break
     case 'not-found':
       current = renderNotFound(route.hash)

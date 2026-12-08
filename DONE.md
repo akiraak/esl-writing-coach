@@ -45,3 +45,5 @@
 - 2026-12-04 アウトラインの役割を手で付ける（自動判定をやめた。P = パラグラフ / TS / S / D / CS を項目に手で付け、番号だけ自動。役割の無い項目はメモで、構成に数えない。マップの「役割」は `P` `TS` `S` `D` `CS` `メモ` と Alt+1〜5・Alt+0、メモは薄い字。型のチェック・問い・下書きの横のリスト・タイルは付けた役割だけを数える。AI のアウトラインの読み方と学習ガイドの見本も印の形に。前からあるアウトラインは変換せず、メモとして読む。[plan](docs/plans/archive/manual-outline-roles.md)）
 - 2026-12-06 AI の呼び出しを全部 Claude Code に切り替える（ログイン済みの `claude -p` をサーバから呼び、サブスクリプションの利用枠で動かす。`.env` の `ESL_AI=api` で Anthropic API に戻せる。本物で全部の機能を 1 回ずつ確かめた。[plan](docs/plans/archive/claude-code-backend.md)）
 - 2026-12-06 パラグラフのパーツの練習（ヘッダの「練習」。AI が作った短い文章の空欄に TS・つなぎの TS・S・D・CS を書き、お手本と比べる・AI に見てもらう。次のお題は 1 つ作り置き。本物でお題を種類ごとに 2 個、よい文と外した文の判定を 1 回ずつ確かめた。[plan](docs/plans/archive/parts-practice.md)）
+- 2026-12-07 練習を、穴埋めから「やさしいお題で短く書く」形に作り直す（問い 1 つに自分のことを自由に書く。日本語混じりも可、判定なし。AI は自然な英語と続きの問いを返す。お題は 10 個ずつ作り置き。穴埋めの記録は DB に残すだけ。本物の AI とヘッドレスの Chrome で確かめた。[plan](docs/plans/archive/free-writing-practice.md)）
+- 2026-12-07 練習を「topic sentence にサポートを書く」形にする（ESL の定番の topic sentence に、サポート → detail → 2 つ目 → 結論と 1 文ずつ書く。AI は書いた内容をサポートと detail に分けて直す。本物の AI とヘッドレスの Chrome で結論まで確かめた。[plan](docs/plans/archive/support-practice.md)）

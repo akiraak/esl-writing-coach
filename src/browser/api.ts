@@ -7,7 +7,7 @@ import type {
   SavedAiResults,
   ThemeSuggestion,
 } from '../shared/ideas.js'
-import type { PracticeKind, PracticeQuestion } from '../shared/practice.js'
+import type { PracticeEntry } from '../shared/practice.js'
 import type { ReviewEntry } from '../shared/review.js'
 import type { Translation } from '../shared/translation.js'
 import type {
@@ -197,9 +197,9 @@ export async function clearDraftQuestions(id: string): Promise<void> {
   await request<void>('DELETE', `/api/paragraphs/${encodeURIComponent(id)}/draft/questions`)
 }
 
-/** パーツの練習（`docs/plans/archive/parts-practice.md`）。 */
+/** 練習（`docs/plans/archive/support-practice.md`）。 */
 export interface PracticeState {
-  questions: PracticeQuestion[]
+  entries: PracticeEntry[]
   /** サーバで AI を使えるか。 */
   aiConfigured: boolean
 }
@@ -210,22 +210,18 @@ export function readPractice(): Promise<PracticeState> {
   return request<PracticeState>('GET', '/api/practice')
 }
 
-/** お題を 1 つ作る（同じ種類を作っている途中なら、それを待って同じものが返る）。 */
-export async function createPractice(kind: PracticeKind): Promise<PracticeQuestion> {
-  return (await request<{ question: PracticeQuestion }>('POST', '/api/practice', { kind })).question
+/** お題が少なければ、まとめて作る（作っている途中なら、それを待つ）。 */
+export function stockPractice(): Promise<PracticeState> {
+  return request<PracticeState>('POST', '/api/practice', {})
 }
 
-export async function savePracticeAnswer(id: number, answer: string): Promise<PracticeQuestion> {
-  return (await request<{ question: PracticeQuestion }>('PUT', practicePath(id), { answer }))
-    .question
+/** 書いたものを保存して、AI の返事をもらう。 */
+export async function sendPractice(id: number, text: string): Promise<PracticeEntry> {
+  return (await request<{ entry: PracticeEntry }>('POST', `${practicePath(id)}/reply`, { text }))
+    .entry
 }
 
-export async function reviewPractice(id: number, answer: string): Promise<PracticeQuestion> {
-  return (
-    await request<{ question: PracticeQuestion }>('POST', `${practicePath(id)}/review`, { answer })
-  ).question
-}
-
-export async function deletePractice(id: number): Promise<void> {
+/** まだ書いていないお題を飛ばす。 */
+export async function skipPractice(id: number): Promise<void> {
   await request<void>('DELETE', practicePath(id))
 }

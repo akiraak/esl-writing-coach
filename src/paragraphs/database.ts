@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite'
  * - 表の形は `SCHEMA_VERSION` で持ち、上げるときは `migrate()` に足す
  */
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 7
 
 const SCHEMA_V1 = `
 CREATE TABLE paragraphs (
@@ -79,7 +79,7 @@ CREATE TABLE translations (
 );
 `
 
-/** 版 5（2026-12-06）: パーツの練習のお題と、その最新の答え（`docs/plans/archive/parts-practice.md`）。 */
+/** 版 5（2026-12-06）: 穴埋めの練習のお題と答え（`docs/plans/archive/parts-practice.md`）。版 6 からは使わず、記録だけ残す。 */
 const SCHEMA_V5 = `
 CREATE TABLE practice_questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +89,32 @@ CREATE TABLE practice_questions (
   answer TEXT,
   review_json TEXT,
   answered_at TEXT
+);
+`
+
+/** 版 6（2026-12-07）: 問いに短く書く練習（`docs/plans/archive/free-writing-practice.md`）。版 7 からは使わず、表だけ残す。 */
+const SCHEMA_V6 = `
+CREATE TABLE writing_prompts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  text TEXT,
+  feedback_json TEXT,
+  written_at TEXT,
+  skipped_at TEXT
+);
+`
+
+/** 版 7（2026-12-07）: topic sentence にサポートを書く練習のお題と、やりとり（`docs/plans/archive/support-practice.md`）。 */
+const SCHEMA_V7 = `
+CREATE TABLE practice_topics (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  text TEXT,
+  turns_json TEXT,
+  written_at TEXT,
+  skipped_at TEXT
 );
 `
 
@@ -133,6 +159,8 @@ function migrate(db: DatabaseSync): void {
     if (version < 3) db.exec(SCHEMA_V3)
     if (version < 4) db.exec(SCHEMA_V4)
     if (version < 5) db.exec(SCHEMA_V5)
+    if (version < 6) db.exec(SCHEMA_V6)
+    if (version < 7) db.exec(SCHEMA_V7)
     writeMeta(db, 'schema_version', String(SCHEMA_VERSION))
   })
 }

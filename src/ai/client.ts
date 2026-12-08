@@ -1,6 +1,6 @@
 import { isMultiParagraph } from '../shared/assignment.js'
 import type { IdeaSuggestions, OutlineReview, ThemeSuggestion } from '../shared/ideas.js'
-import type { PracticeSpec, PracticeText } from '../shared/practice.js'
+import type { PracticeReply, PracticeSpec, PracticeTopic } from '../shared/practice.js'
 import type { CallJson } from './call.js'
 import {
   buildDraftChatMessages,
@@ -30,15 +30,14 @@ import {
 } from './outline-review.js'
 import {
   buildPracticePrompt,
-  buildPracticeReviewPrompt,
-  PRACTICE_REVIEW_SCHEMA,
+  buildPracticeReplyPrompt,
+  PRACTICE_REPLY_SCHEMA,
+  PRACTICE_REPLY_SYSTEM,
+  PRACTICE_SCHEMA,
   PRACTICE_SYSTEM,
-  type PracticeReviewInput,
-  type PracticeReviewOutput,
+  type PracticeReplyInput,
   parsePracticeOutput,
-  parsePracticeReviewOutput,
-  practiceReviewSystem,
-  practiceSchema,
+  parsePracticeReplyOutput,
 } from './practice.js'
 import {
   buildQuestionPrompt,
@@ -65,7 +64,7 @@ import {
 } from './translation.js'
 
 /**
- * AI の機能（採点・アイデア出し・AI案への質問・STEP 3 の「AI に質問」・下書きの日本語訳・パーツの練習。
+ * AI の機能（採点・アイデア出し・AI案への質問・STEP 3 の「AI に質問」・下書きの日本語訳・練習。
  * `docs/plans/archive/ai-scoring.md`・`ai-ideas.md`・`ai-followup-questions.md`・`draft-chat.md`）。
  *
  * - モデルは Claude Opus 5.5。採点は effort `high`（ぶれを抑える）、アイデア出しは `medium`（速さを取る）
@@ -93,10 +92,10 @@ export interface Ai {
   answerDraftQuestion(input: DraftChatInput): Promise<string>
   /** 下書き（とタイトル）の日本語訳（直訳に近く）。`sentences` の並びのとおりの訳を返す（返ってこなかった文は空）。 */
   translate(input: TranslationInput): Promise<{ title: string; sentences: string[] }>
-  /** パーツの練習のお題（1 か所を抜く短い文章）を 1 つ作る。 */
-  createPractice(spec: PracticeSpec): Promise<PracticeText>
-  /** 練習で書いた文を見る（役目を果たしているかと指摘。点数は付けない）。 */
-  reviewPractice(input: PracticeReviewInput): Promise<PracticeReviewOutput>
+  /** 練習のお題（topic sentence）をまとめて作る。 */
+  createPractice(spec: PracticeSpec): Promise<PracticeTopic[]>
+  /** 練習で書いた文を、サポートと detail などに分けて直す（判定はしない）。 */
+  replyPractice(input: PracticeReplyInput): Promise<PracticeReply>
 }
 
 export function createAi(callJson: CallJson): Ai {
@@ -168,19 +167,19 @@ export function createAi(callJson: CallJson): Ai {
       const { text } = await callJson({
         system: PRACTICE_SYSTEM,
         user: buildPracticePrompt(spec),
-        schema: practiceSchema(spec.kind),
+        schema: PRACTICE_SCHEMA,
         effort: 'medium',
       })
       return parsePracticeOutput(text, spec)
     },
-    async reviewPractice(input) {
+    async replyPractice(input) {
       const { text } = await callJson({
-        system: practiceReviewSystem(input.question.kind),
-        user: buildPracticeReviewPrompt(input),
-        schema: PRACTICE_REVIEW_SCHEMA,
+        system: PRACTICE_REPLY_SYSTEM,
+        user: buildPracticeReplyPrompt(input),
+        schema: PRACTICE_REPLY_SCHEMA,
         effort: 'medium',
       })
-      return parsePracticeReviewOutput(text, input.answer)
+      return parsePracticeReplyOutput(text, input.step)
     },
   }
 }

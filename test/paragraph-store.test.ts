@@ -51,6 +51,8 @@ describe('DB の版', () => {
         DROP TABLE draft_questions;
         DROP TABLE translations;
         DROP TABLE practice_questions;
+        DROP TABLE writing_prompts;
+        DROP TABLE practice_topics;
         UPDATE meta SET value = '1' WHERE key = 'schema_version';
         INSERT INTO paragraphs (id, created_on, created_at) VALUES ('2026-11-11-old', '2026-11-11', '2026-11-11T00:00:00.000Z');
       `)
@@ -83,6 +85,8 @@ describe('DB の版', () => {
         DROP TABLE draft_questions;
         DROP TABLE translations;
         DROP TABLE practice_questions;
+        DROP TABLE writing_prompts;
+        DROP TABLE practice_topics;
         UPDATE meta SET value = '2' WHERE key = 'schema_version';
       `)
       v2.close()
@@ -108,6 +112,8 @@ describe('DB の版', () => {
       v3.exec(`
         DROP TABLE translations;
         DROP TABLE practice_questions;
+        DROP TABLE writing_prompts;
+        DROP TABLE practice_topics;
         UPDATE meta SET value = '3' WHERE key = 'schema_version';
       `)
       v3.close()
@@ -124,7 +130,7 @@ describe('DB の版', () => {
     }
   })
 
-  it('版 4 の DB を開くと、データを残したまま版 5（練習の表）に上がる', async () => {
+  it('版 4 の DB を開くと、データを残したまま今の版（練習の表）に上がる', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
     try {
       const file = path.join(dir, 'v4.db')
@@ -133,11 +139,13 @@ describe('DB の版', () => {
       createParagraphStore(v4).saveTranslation(id, '{}')
       v4.exec(`
         DROP TABLE practice_questions;
+        DROP TABLE writing_prompts;
+        DROP TABLE practice_topics;
         UPDATE meta SET value = '4' WHERE key = 'schema_version';
       `)
       v4.close()
       const db = openDatabase(file)
-      assert.equal(readMeta(db, 'schema_version'), '5')
+      assert.equal(readMeta(db, 'schema_version'), String(SCHEMA_VERSION))
       const store = createParagraphStore(db)
       assert.equal(store.readTranslation(id), '{}')
       assert.deepEqual(store.listPractice(), [])
@@ -371,5 +379,48 @@ describe('採点と AI案', () => {
     store.deleteParagraph(a)
     assert.throws(() => store.readDraftQuestions(a), ParagraphNotFoundError)
     assert.throws(() => store.addDraftQuestion(a, 'q', 'a'), ParagraphNotFoundError)
+  })
+
+  it('版 5 の DB を開くと、穴埋めの練習の記録を残したまま今の版（今の練習の表）に上がる', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
+    try {
+      const file = path.join(dir, 'v5.db')
+      const v5 = openDatabase(file)
+      v5.exec(`
+        DROP TABLE writing_prompts;
+        DROP TABLE practice_topics;
+        UPDATE meta SET value = '5' WHERE key = 'schema_version';
+        INSERT INTO practice_questions (kind, json, created_at, answer) VALUES ('topic', '{}', 'x', 'Mine.');
+      `)
+      v5.close()
+      const db = openDatabase(file)
+      assert.equal(readMeta(db, 'schema_version'), String(SCHEMA_VERSION))
+      assert.equal(db.prepare('SELECT answer FROM practice_questions').get()?.['answer'], 'Mine.')
+      assert.deepEqual(createParagraphStore(db).listPractice(), [])
+      db.close()
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('版 6 の DB を開くと、前の練習の記録を残したまま版 7（今の練習の表）に上がる', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
+    try {
+      const file = path.join(dir, 'v6.db')
+      const v6 = openDatabase(file)
+      v6.exec(`
+        DROP TABLE practice_topics;
+        UPDATE meta SET value = '6' WHERE key = 'schema_version';
+        INSERT INTO writing_prompts (json, created_at, text) VALUES ('{}', 'x', 'Mine.');
+      `)
+      v6.close()
+      const db = openDatabase(file)
+      assert.equal(readMeta(db, 'schema_version'), '7')
+      assert.equal(db.prepare('SELECT text FROM writing_prompts').get()?.['text'], 'Mine.')
+      assert.deepEqual(createParagraphStore(db).listPractice(), [])
+      db.close()
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

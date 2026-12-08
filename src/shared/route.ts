@@ -9,7 +9,7 @@ import { isStage, type Stage } from './types.js'
  * | `#/p/<id>`・`#/p/<id>/<stage>` | 編集（段階を省けば課題。なくした段階 `ideas` はアウトラインとして開く） |
  * | `#/guide` | 学習ガイド |
  * | `#/review` | 間違いの振り返り |
- * | `#/practice`・`#/practice/<番号>` | パーツの練習の一覧・お題 |
+ * | `#/practice`・`#/practice/<番号>` | 練習のお題・書いたもの |
  *
  * id の形はサーバが確かめる（`src/paragraphs/naming.ts`）。ここでは `/` を含まないことだけ見る。
  */
@@ -20,7 +20,7 @@ export type Route =
   | { name: 'guide' }
   | { name: 'review' }
   | { name: 'practice' }
-  | { name: 'practice-question'; id: number }
+  | { name: 'practice-entry'; id: number }
   | { name: 'not-found'; hash: string }
 
 export const DEFAULT_STAGE: Stage = 'assignment'
@@ -35,7 +35,7 @@ export function parseRoute(hash: string): Route {
   if (path === '/review') return { name: 'review' }
   if (path === '/practice') return { name: 'practice' }
   const question = /^\/practice\/(\d{1,9})$/.exec(path)
-  if (question !== null) return { name: 'practice-question', id: Number(question[1]) }
+  if (question !== null) return { name: 'practice-entry', id: Number(question[1]) }
   const m = /^\/p\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path)
   if (m !== null) {
     let id: string
@@ -61,7 +61,7 @@ export function routeHash(route: Route): string {
       return '#/review'
     case 'practice':
       return '#/practice'
-    case 'practice-question':
+    case 'practice-entry':
       return `#/practice/${route.id}`
     case 'edit':
       return `#/p/${encodeURIComponent(route.id)}/${route.stage}`

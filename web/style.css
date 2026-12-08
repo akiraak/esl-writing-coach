@@ -695,47 +695,41 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .lang-switch button + button { border-left: 1px solid var(--line); }
 .lang-switch button.on { background: var(--brand-soft); color: var(--brand); cursor: default; }
 
-/* --- パーツの練習（src/browser/views/practice.ts） ---------------------------- */
-.pr-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-.pr-kind { display: flex; flex-direction: column; gap: .3rem; }
-.pr-kind-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: .7rem; }
-.pr-message { margin: 0; font-size: 12px; }
+/* --- 練習（src/browser/views/practice.ts） ------------------------------------ */
+.pr-wrap { max-width: 760px; margin: 0 auto; padding: 2.4rem 1.5rem 4rem; }
 .pr-message:empty { display: none; }
-.pr-kinds + .pr-message { margin-top: 1rem; }
-.pr-history { margin: 0; padding: .4rem 1.2rem; list-style: none; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
-.pr-history li { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--line-soft); }
-.pr-history li:last-child { border-bottom: 0; }
-.pr-history a { flex: 1; font-family: var(--serif); font-size: 15px; }
-.pr-wrap .chip, .pr-history .chip { flex: none; padding: .1rem .55rem; border-radius: 6px; font-size: 12px; font-weight: 700; }
-.pr-verdict { flex: none; padding: .1rem .6rem; border-radius: 999px; font-size: 12px; font-weight: 700; }
-.pr-verdict.ok { background: var(--brand-soft); color: var(--brand); }
-.pr-verdict.ng { background: #fdf0e1; color: var(--warn); }
-.pr-wrap { max-width: 1240px; margin: 0 auto; padding: 1.6rem 1.5rem 4rem; }
-.pr-page { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.6rem; align-items: start; }
-.pr-passage h1 { margin: 0 0 1rem; font-family: var(--serif); font-size: 21px; }
-.pr-paragraph { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: .8rem 1.1rem; margin-bottom: 1rem; }
-.pr-sentence { display: flex; align-items: baseline; gap: .7rem; padding: .3rem 0; }
-.pr-sentence p { margin: 0; font-family: var(--serif); font-size: 16px; line-height: 1.6; }
-.pr-sentence.blank { margin: .25rem -.5rem; padding: .45rem .5rem; border: 2px dashed var(--faint); border-radius: 8px; }
-.pr-sentence.blank p { font-family: var(--sans); font-size: 13px; color: var(--soft); }
-.pr-sentence.blank.p-ts { border-color: var(--ts); } .pr-sentence.blank.p-rs { border-color: var(--rs); }
-.pr-sentence.blank.p-ex { border-color: var(--ex); } .pr-sentence.blank.p-cs { border-color: var(--cs); }
-.pr-work { display: flex; flex-direction: column; gap: .7rem; }
-.pr-work h2 { display: flex; align-items: baseline; gap: .6rem; margin: 0; font-size: 14px; }
-.pr-work h2 small { font-weight: 400; }
+.pr-paragraph { padding: .7rem 1.3rem; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); scroll-margin-top: 1rem; }
+.pr-sentence { display: flex; align-items: baseline; gap: .9rem; padding: .4rem 0; }
+.pr-sentence p { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 1.55; }
+.pr-sentence.p-ts p { font-size: 22px; font-weight: 600; }
+.pr-sentence small { display: block; font-family: var(--sans); font-size: 13px; font-weight: 400; }
+.pr-role { flex: none; width: 7.6rem; padding: .1rem 0; border-radius: 6px; font-size: 12px; font-weight: 700; text-align: center; }
+.pr-guide { margin: 1.5rem 0 .7rem; }
+.pr-guide h2 { margin: 0; font-family: var(--serif); font-size: 19px; }
+.pr-guide p { margin: .25rem 0; }
+.pr-earlier { margin-top: 1rem; }
+.pr-earlier summary { cursor: pointer; font-size: 12px; color: var(--soft); }
+.pr-input[hidden], .pr-actions [hidden] { display: none; }
 .pr-input {
-  width: 100%; resize: vertical; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 10px;
-  background: #fff; color: var(--ink); font-family: var(--serif); font-size: 17px; line-height: 1.6;
+  width: 100%; resize: vertical; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px;
+  background: #fff; color: var(--ink); font-family: var(--serif); font-size: 18px; line-height: 1.7;
 }
 .pr-input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
-.pr-actions { display: flex; align-items: center; gap: .6rem; }
-.pr-result, .pr-fold { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); padding: .8rem 1.1rem; }
-.pr-result[hidden] { display: none; }
-.pr-result h3 { margin: .6rem 0 .15rem; font-size: 12px; color: var(--soft); }
+.pr-actions { display: flex; align-items: center; gap: .6rem; margin-top: .5rem; }
+.pr-actions .sp { flex: 1; }
+.pr-message { margin: .5rem 0 0; font-size: 12px; }
+.pr-result { margin-top: 1rem; padding: 1rem 1.3rem; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
+.rv-section[hidden] { display: none; }
+.pr-result h3 { margin: .8rem 0 .2rem; font-size: 12px; color: var(--soft); }
 .pr-result h3:first-child { margin-top: 0; }
-.pr-result > p { margin: .3rem 0; }
-.pr-en { font-family: var(--serif); font-size: 16px; }
-.pr-en.sample { background: var(--brand-soft); border-radius: 6px; padding: .2rem .5rem; }
-.pr-fold summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-.pr-fold p { margin: .5rem 0 0; }
-.pr-fold .phrases { margin-top: .6rem; }
+.pr-result p { margin: 0; }
+.pr-result .pr-comment { margin-top: .6rem; }
+.pr-result ul { margin: 0; padding-left: 1.2rem; }
+.pr-en { font-family: var(--serif); font-size: 17px; line-height: 1.6; white-space: pre-wrap; }
+.pr-history { margin: 0; padding: .4rem 1.2rem; list-style: none; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
+.pr-history li { display: flex; align-items: center; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line-soft); }
+.pr-history li:last-child { border-bottom: 0; }
+.pr-history li small { flex: none; }
+.pr-history a { flex: 1; min-width: 0; font-family: var(--serif); font-size: 15px; color: inherit; text-decoration: none; }
+.pr-history a:hover b { text-decoration: underline; }
+.pr-history a span { display: block; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
