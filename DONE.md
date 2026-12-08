@@ -48,3 +48,8 @@
 - 2026-12-07 練習を、穴埋めから「やさしいお題で短く書く」形に作り直す（問い 1 つに自分のことを自由に書く。日本語混じりも可、判定なし。AI は自然な英語と続きの問いを返す。お題は 10 個ずつ作り置き。穴埋めの記録は DB に残すだけ。本物の AI とヘッドレスの Chrome で確かめた。[plan](docs/plans/archive/free-writing-practice.md)）
 - 2026-12-07 練習を「topic sentence にサポートを書く」形にする（ESL の定番の topic sentence に、サポート → detail → 2 つ目 → 結論と 1 文ずつ書く。AI は書いた内容をサポートと detail に分けて直す。本物の AI とヘッドレスの Chrome で結論まで確かめた。[plan](docs/plans/archive/support-practice.md)）
 - 2026-12-08 練習の返事に、書いた文と直した文の比較を出す（並べて、消えた語を赤・変わった語と足した語を緑に。前のやりとりにも出る。[plan](docs/plans/archive/practice-compare.md)）
+- 2026-12-08 練習したものの一覧の画面（`#/practice/list`。パラグラフの全文を役割の色つきで、書いた日時と完成・途中を添えて並べる。練習画面の下の一覧はここへ移した。[plan](docs/plans/archive/practice-list.md)）
+- 2026-12-08 練習: 各パーツだけの練習（Topic sentence / Support / Detail / Conclusion を選んで 1 文ずつ。要る文を見せ、返事は全体の練習と同じ。お題は共通で溜める。DB は版 8。本物の AI と画面で確かめた。[plan](docs/plans/archive/practice-parts.md)）
+- 2026-12-08 練習: 2 つ目のパラグラフの topic sentence（パラグラフ 1 とつなげて、パラグラフ 2 で言うことを示す 1 文を書く。お題は 2 つのパラグラフの組で別に溜める。本物の AI と画面で確かめた。[plan](docs/plans/archive/second-topic-sentence-practice.md)）
+- 2026-12-08 AI の生成中をアニメーションで示す（3 つの点が順に光る。練習と編集画面の AI 全部。[plan](docs/plans/archive/ai-working-animation.md)）
+- 2026-12-08 練習の入口を一覧の画面にする（ヘッダの「練習」= `#/practice`。上で種類を選び、説明を読んで始める。下に練習したもの。[plan](docs/plans/archive/practice-home.md)）

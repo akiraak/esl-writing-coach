@@ -13,7 +13,7 @@ import { createQuestionBox } from './ai-questions.js'
 import { readAiResults, reviewOutline, suggestIdeas, suggestThemes } from './api.js'
 import { h, replace } from './dom.js'
 import { getLang, t } from './i18n.js'
-import { errorText, formatDate, formatTime } from './ui.js'
+import { errorText, formatDate, formatTime, working } from './ui.js'
 
 /**
  * 編集画面の右ペインの AI 案の 3 つのカード（AI のアイデア出し。`docs/plans/archive/ai-ideas.md`）。
@@ -79,7 +79,7 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
     let disabled = false
     const paint = () => {
       button.disabled = busy || disabled
-      replace(button, busy ? busyLabel : label)
+      replace(button, busy ? working(busyLabel) : label)
       qa.setLocked(busy)
     }
     /** `questions` はその結果への質問と答え（出し直したばかりなら空）。 */

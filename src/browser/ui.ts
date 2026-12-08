@@ -103,6 +103,25 @@ export function formatTime(iso: string): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/** 点の動きの 1 周（ミリ秒。`style.css` の `working` と合わせる）。 */
+const WORKING_CYCLE = 1200
+
+/** AI を待っている間の文（動く 3 つの点つき）。描き直しても動きが最初に戻らないよう、時計に合わせて始める。 */
+export function working(text: string): HTMLElement {
+  const phase = performance.now() % WORKING_CYCLE
+  const dots = [0, 1, 2].map((i) => {
+    const dot = h('i')
+    dot.style.animationDelay = `${i * 160 - phase - WORKING_CYCLE}ms`
+    return dot
+  })
+  return h(
+    'span',
+    { class: 'working', role: 'status' },
+    h('span', { class: 'working-dots', 'aria-hidden': 'true' }, ...dots),
+    text,
+  )
+}
+
 /** エラーの文。サーバのエラーはコードから今の言語の文にする（`apiErrorText`）。 */
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) return apiErrorText(t(), error.code, error.message)

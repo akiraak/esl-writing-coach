@@ -35,12 +35,19 @@ import {
   type SavedAiResults,
 } from '../shared/ideas.js'
 import {
+  fitsMode,
+  givenParts,
+  isPracticeMode,
   MAX_PRACTICE_TEXT,
   needsStock,
   nextStep,
   type PracticeEntry,
+  type PracticeMode,
   partsOf,
+  planPairs,
   planPractice,
+  showsTopic,
+  supportParts,
 } from '../shared/practice.js'
 import type { ReviewEntry } from '../shared/review.js'
 import { parseTranslation, type Translation } from '../shared/translation.js'
@@ -83,8 +90,8 @@ import { MAX_TITLE_LENGTH } from '../shared/types.js'
  * | メソッド・パス | 内容 |
  * |---|---|
  * | `GET /api/practice` | お題と書いたもの（新しい順）→ `{ entries, aiConfigured }` |
- * | `POST /api/practice` | まだ書いていないお題が少なければ、まとめて作る → GET と同じ形（足りていれば AI を呼ばない。作っている途中なら、それを待つ） |
- * | `POST /api/practice/:id/reply` `{ text }` | 次の文として書いたものを保存して、AI の返事も保存する → `{ entry }`（空 400 `empty_text`・長すぎる 400 `bad_text`・もう結論まで書いた 409 `already_finished`・待つ間に書いたものが変わったら返事を残さず 409 `text_changed`） |
+ * | `POST /api/practice` `{ mode }` | その練習（`whole`・`topic`・`second`・`reason`・`example`・`conclusion`）に使える、まだ書いていないお題が少なければ、まとめて作る → GET と同じ形（足りていれば AI を呼ばない。作っている途中なら、それを待つ） |
+ * | `POST /api/practice/:id/reply` `{ text, mode }` | 次の文として書いたものを保存して、AI の返事も保存する → `{ entry }`（空 400 `empty_text`・長すぎる 400 `bad_text`・もう書き終わった 409 `already_finished`・別の練習で書いてある・待つ間に書いたものが変わったら返事を残さず 409 `text_changed`） |
  * | `DELETE /api/practice/:id` | まだ書いていないお題を飛ばす（もう書いたものは 409 `already_written`） |
  *
  * 無いパラグラフは 404 `not_found`。
@@ -392,23 +399,37 @@ async function translateParagraph(id: string, options: ApiOptions): Promise<Tran
   return translation
 }
 
-/** 作っている途中のお題。裏の補充と「次のお題」が重なっても、AI を呼ぶのは 1 回にする。 */
-const stockingPractice = new WeakMap<ParagraphStore, Promise<void>>()
+/** 作っている途中のお題（1 つのパラグラフのものと、2 つのもの）。裏の補充と「次のお題」が重なっても、AI を呼ぶのは 1 回ずつにする。 */
+const stockingTopics = new WeakMap<ParagraphStore, Promise<void>>()
+const stockingPairs = new WeakMap<ParagraphStore, Promise<void>>()
 
-/** まだ書いていないお題が少なければ、まとめて作って保存する。 */
-async function stockPractice(options: ApiOptions): Promise<void> {
+/** どの練習か（省けばパラグラフ全体）。 */
+function practiceMode(body: unknown): PracticeMode {
+  const mode = stringField(body, 'mode', 20) || 'whole'
+  if (!isPracticeMode(mode)) throw new HttpError(400, 'bad_mode', 'mode が不正です')
+  return mode
+}
+
+/** その練習に使えるお題が少なければ、まとめて作って保存する（`second` 以外の練習では、同じお題を使う）。 */
+async function stockPractice(options: ApiOptions, mode: PracticeMode): Promise<void> {
   const { store } = options
-  const running = stockingPractice.get(store)
+  const pairs = mode === 'second'
+  const stockings = pairs ? stockingPairs : stockingTopics
+  const running = stockings.get(store)
   if (running !== undefined) return running
-  if (!needsStock(store.listPractice())) return
-  const stocking = requireAi(options)
-    .createPractice(planPractice(store.recentPracticeTopics()))
+  if (!needsStock(store.listPractice(), mode)) return
+  const ai = requireAi(options)
+  const recent = store.recentPracticeTopics(pairs)
+  const creating = pairs
+    ? ai.createPairs(planPairs(recent))
+    : ai.createPractice(planPractice(recent))
+  const stocking = creating
     .then((topics) => {
       store.addPractice(topics)
       log.info(`練習のお題を作成: ${topics.length} 個`)
     })
-    .finally(() => stockingPractice.delete(store))
-  stockingPractice.set(store, stocking)
+    .finally(() => stockings.delete(store))
+  stockings.set(store, stocking)
   return stocking
 }
 
@@ -435,12 +456,27 @@ async function replyPractice(
   const entry = requirePractice(store, id)
   const text = stringField(body, 'text', MAX_PRACTICE_TEXT).trim()
   if (text === '') throw new HttpError(400, 'empty_text', '文が空です')
-  const parts = partsOf(entry.turns)
-  const step = nextStep(parts)
-  if (step === null) throw new HttpError(409, 'already_finished', 'もう結論まで書いてあります')
+  const mode = practiceMode(body)
+  if (entry.writtenAt !== null && entry.mode !== mode) {
+    throw new HttpError(409, 'text_changed', 'このお題は、別の練習で書いてあります')
+  }
+  const { pair } = entry
+  if (!fitsMode(pair, mode)) {
+    throw new HttpError(400, 'bad_mode', 'このお題は、その練習では使えません')
+  }
+  const written = partsOf(entry.turns)
+  const step = nextStep(written, mode)
+  if (step === null) throw new HttpError(409, 'already_finished', 'もう書き終わっています')
   // AI が使えなくても・失敗しても、書いたものは残す
-  store.savePracticeText(id, text)
-  const reply = await requireAi(options).replyPractice({ topic: entry.topic, parts, step, text })
+  store.savePracticeText(id, text, mode)
+  const reply = await requireAi(options).replyPractice({
+    previous: pair === null ? null : { topic: entry.topic, parts: supportParts(pair.first) },
+    topic: pair === null && showsTopic(mode) ? entry.topic : null,
+    parts:
+      pair === null ? [...givenParts(entry.given, mode), ...written] : supportParts(pair.second),
+    step,
+    text,
+  })
   if (!store.savePracticeTurns(id, [...entry.turns, { ...reply, text }])) {
     throw new HttpError(409, 'text_changed', '書いたものが変わったので、返事は残していません')
   }
@@ -601,7 +637,7 @@ export async function handleApi(
       if (method !== 'GET' && method !== 'POST') {
         throw new HttpError(405, 'method_not_allowed', '使えないメソッドです')
       }
-      if (method === 'POST') await stockPractice(options)
+      if (method === 'POST') await stockPractice(options, practiceMode(await readJson(req)))
       sendJson(res, 200, practiceState(options))
       return
     }

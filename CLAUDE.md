@@ -148,8 +148,8 @@ ESL（英語を第二言語として学ぶ）の授業で課されるパラグ�
 
 ### 練習（topic sentence にサポートを書く）
 
-2026-12-07（`docs/plans/archive/support-practice.md`）。ヘッダの「練習」（`#/practice`・`#/practice/<番号>`。`src/browser/views/practice.ts`）。どのパラグラフの課題とも関係しない、独立した画面。
-その前の 2 つの形はやめた: 穴埋め（`parts-practice.md`）は「ただのテストでストレス」、身近な問いに自由に書く形（`free-writing-practice.md`）は「ESL っぽくない」（どちらもユーザーの評価）。**空欄・お手本・合否・点数・種類選び・日記のような問いに戻さない**。
+2026-12-07（`docs/plans/archive/support-practice.md`）。ヘッダの「練習」（入口 `#/practice` = `src/browser/views/practice-home.ts`、練習 `#/practice/whole` など・`#/practice/<番号>` = `views/practice.ts`）。どのパラグラフの課題とも関係しない、独立した画面。
+その前の 2 つの形はやめた: 穴埋め（`parts-practice.md`）は「ただのテストでストレス」、身近な問いに自由に書く形（`free-writing-practice.md`）は「ESL っぽくない」（どちらもユーザーの評価）。**空欄・お手本・合否・点数・日記のような問いに戻さない**。選ぶのは「全体か、どのパーツか」だけ（下の「各パーツだけの練習」）。
 
 - **お題は ESL の定番の topic sentence 1 つ**（Living in a big city has several advantages.）と日本語訳。することは「利点を 1 つ挙げて、この文を支える 1 文を書く」のように 1 つに決まっている
 - **1 文ずつ書いてパラグラフにする**。次に書く文はアプリが決める（`src/shared/practice.ts` の `nextStep`）: サポート → detail → 2 つ目のサポート → detail → 結論。
@@ -159,6 +159,15 @@ ESL（英語を第二言語として学ぶ）の授業で課されるパラグ�
   直すのは誤りと役割に合わない所だけ。「分からない」・話がつながらない・前と同じ点のときは、英文を返さずヒントだけを返し、同じ文をもう一度書く
 - **お題は AI が 1 回に 10 個作って溜める**。まだ書いていないお題が 3 つ以下になったら裏で補充する（`needsStock`。足りているか・作っている途中かはサーバも見る）。
   AI を「押したときだけ呼ぶ」の例外はここだけ。分野と topic sentence の形（利点・意見・方法・欠点・理由）はアプリが選び（`planPractice`）、最近の 40 個も渡す（飛ばしたお題も含める）
+- **各パーツだけの練習**（2026-12-08 ユーザーの要望。`docs/plans/archive/practice-parts.md`）: 入口の「パラグラフ全体 / Topic sentence / 2nd topic sentence / Support / Detail / Conclusion」で選ぶ（`#/practice/whole`・`topic`・`support`・`detail`・`conclusion`）。
+  書くのに要る文を見せて（`givenParts`）1 つだけ書き、返事を見たら次のお題へ。Topic sentence の練習では、お題の topic sentence を画面にも AI にも出さない（お手本にしない）。
+  お題はこの 4 つと全体で共通に溜める（見せる文 `given` = サポートと detail 2 組も一緒に作る。それが無い前のお題は、全体と Support だけで使う）。Topic sentence の練習だけ後ろから出す（ほかの練習で先に見えないように）
+- **2 つ目のパラグラフの topic sentence**（2nd topic sentence。`#/practice/second-topic`。2026-12-08。`docs/plans/archive/second-topic-sentence-practice.md`）: パラグラフ 1 の topic sentence とサポート・パラグラフ 2 のサポートを見せ（detail は出さない）、
+  前とつなげてパラグラフ 2 で言うことを示す 1 文を書く。つなぎが無ければ、つなぎの言葉だけを足して直す。お題は 2 つのパラグラフの組（お題の JSON の `pair`）で、**ほかの練習とは別に溜める**（`fitsMode`）。
+  関係は 10 個のうち反対の面 6・比べる 2・付け加える 2（`PAIR_PATTERNS`）で、書き出しの例も関係に合わせる。パラグラフ 2 の topic sentence は AI に作らせない
+- **入口**（`#/practice`。2026-12-08。`docs/plans/archive/practice-home.md`）: 上の「新しい練習」で種類を選ぶと下に説明（`MODE_INTRO`）が出て、「始める →」で練習の画面へ。選んだだけでは始まらず、AI も呼ばない。選んだ種類はブラウザに覚える（`esl-writing.practice-mode`）。
+  種類を選ぶ所はここだけで、練習の画面には「← 練習の一覧」と種類の名前を出す。「次のお題 →」は入口に戻らず、同じ種類の次のお題へ
+- **練習したもの**（入口の下。2026-12-08。`docs/plans/archive/practice-list.md`）: 最後に書いた順に、topic sentence と訳・パラグラフの全文（直した英文を役割の色で）・最後に書いた日時・どの練習か・完成か途中か。押すとそのお題の画面（比較と返事・続き）へ
 - やりとりは全部残す。AI が失敗しても書いた文は残る。押す前の書きかけはブラウザに覚える（`esl-writing.topic.<番号>`）
 
 ### 画面構成
@@ -188,6 +197,7 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
   - 学習ガイドの解説・書き方のポイント・表現集の見出しは `src/shared/guide.ts` に両方の言語で持つ（`Localized`）。役割の日本語の名前・表現の日本語の意味・モデル文のアウトラインはどちらの UI でも出す
   - 直書きの日本語は `test/i18n.test.ts` が防ぐ（画面のファイルの文字列に日本語が無いこと。言語の切り替えのボタンの「日本語」などの例外はそこに書く）
   - この文書の画面の文言（「」で引いたもの）は日本語 UI のもの
+- **AI を待つ間**は、文の前に動く 3 つの点を付ける（2026-12-08。`src/browser/ui.ts` の `working()`。AI でない待ちには付けない）
 - **見た目**: 暖色の紙（背景 `#f6f3ec`・カード `#fffdf8`）と深緑の差し色（`#2f6f62`）。英文の本文と見出しは Georgia、画面の文字は system-ui。外部フォントは読まない
 - **構成の 4 役割の色**をアプリ全体で通す: Topic sentence = 青 / Reason = 緑 / Example = 橙 / Concluding sentence = 紫（アウトラインのリスト・モデル文・構成の解説で同じ色）
 
@@ -211,7 +221,7 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
   - `ai_questions(paragraph_id, kind, seq, question, answer, created_at)`: AI案への質問と答え（版 2 で足した。AI案を出し直すとその種類の行を消す）
   - `draft_questions(paragraph_id, seq, question, answer, created_at)`: STEP 3 の「AI に質問」のやりとり（版 3 で足した。「はじめから」でそのパラグラフの行を消す）
   - `translations(paragraph_id, json, updated_at)`: 下書きの日本語訳の最新の結果（版 4 で足した。形は `src/shared/translation.ts`）
-  - `practice_topics(id, json, created_at, text, turns_json, written_at, skipped_at)`: 練習のお題とやりとり（版 7 で足した。`src/paragraphs/practice-store.ts`。パラグラフには属さない。`text` は返事がまだ付いていない文。飛ばしたお題は `skipped_at` の印だけ）
+  - `practice_topics(id, json, created_at, text, turns_json, written_at, skipped_at, mode)`: 練習のお題とやりとり（版 7 で足した。`mode` は版 8 で足した、どの練習で書いたか。NULL = 全体。`src/paragraphs/practice-store.ts`。パラグラフには属さない。`text` は返事がまだ付いていない文。飛ばしたお題は `skipped_at` の印だけ）
   - `practice_questions`（版 5）・`writing_prompts`（版 6）: やめた形の練習の記録。残してあるだけで、アプリは読まない
 - **競合の判定**: 段階の `rev` は保存のたびに 1 増える `version` の文字列。`rev` が合わなければ上書きせず 409（タブを 2 つ開いて書いたとき）。
   `rev` が null の保存は「まだ無いときだけ作る」
@@ -253,10 +263,10 @@ PC の横幅を使う。2026-11-08、デザイン例 4 案から **構成は案 
   - 認証は付けないので、`127.0.0.1`（と `::1`）だけで待ち受ける
   - **開く名前は `http://esl-writing.localhost:3016`**（2026-11-08。project-manager の `project-manager.localhost:8200` にならう）。`*.localhost` はブラウザが自分の PC に向けるので設定は要らない。`127.0.0.1:3016` でも開ける
   - **安全チェック**（`src/server/guard.ts`。project-manager の `guard.ts` と同じ考え方）: Host が `127.0.0.1` / `localhost` / `esl-writing.localhost` のこのポートのときだけ受ける（DNS rebinding 対策）、Origin があれば同じオリジンだけ、書き込みは `X-ESL-Request: 1` と JSON が必須。CSP はインラインのスクリプト・スタイルを許さない
-  - API（`src/server/api.ts`）: `GET/POST /api/paragraphs`、`DELETE /api/paragraphs/:id`、`GET/PUT /api/paragraphs/:id/stages/:stage`（`:stage` は 3 つの段階と `title`）。保存の競合は 409 `{ error: 'conflict' }`。無いパラグラフは 404 `not_found`。一覧の各項目には課題のテーマ `theme` と最新の採点の要約 `score`（合計・採点した時刻・採点後に変わったか。採点が無ければ null。`src/shared/feedback.ts` の `listScoreOf`）を足す。AI の採点は `GET/POST /api/paragraphs/:id/feedback`、下書きの日本語訳は `GET/POST /api/paragraphs/:id/translation`、アイデア出しは `POST /api/ai/themes`・`POST /api/ai/ideas`、アウトラインの指摘は `POST /api/ai/outline`、保存した AI案（質問と答え、「AI に質問」のやりとり `draftQuestions` も）は `GET /api/paragraphs/:id/ai`、AI案への質問は `POST /api/paragraphs/:id/ai/:kind/questions`（`bad_question`・`no_result`・`too_many_questions` は 400、`result_changed` は 409）、STEP 3 の「AI に質問」は `POST /api/paragraphs/:id/draft/questions`（`bad_question`・`too_many_questions` は 400、`chat_changed` は 409）と `DELETE`（はじめから）（下書きが空 400 `empty_draft`・AI が使えない 503 `ai_not_configured`・拒否 422 `ai_refusal`・AI の呼び出しの失敗 502 `ai_error`）。練習は `GET/POST /api/practice`（お題と書いたもの・少なければお題を補充）、`POST /api/practice/:id/reply`（次の文を保存して AI の返事をもらう。待つ間に書いたものが変わったら 409 `text_changed`、もう結論まで書いたなら 409 `already_finished`）、`DELETE /api/practice/:id`（まだ書いていないお題を飛ばす。書いたものは 409 `already_written`）
+  - API（`src/server/api.ts`）: `GET/POST /api/paragraphs`、`DELETE /api/paragraphs/:id`、`GET/PUT /api/paragraphs/:id/stages/:stage`（`:stage` は 3 つの段階と `title`）。保存の競合は 409 `{ error: 'conflict' }`。無いパラグラフは 404 `not_found`。一覧の各項目には課題のテーマ `theme` と最新の採点の要約 `score`（合計・採点した時刻・採点後に変わったか。採点が無ければ null。`src/shared/feedback.ts` の `listScoreOf`）を足す。AI の採点は `GET/POST /api/paragraphs/:id/feedback`、下書きの日本語訳は `GET/POST /api/paragraphs/:id/translation`、アイデア出しは `POST /api/ai/themes`・`POST /api/ai/ideas`、アウトラインの指摘は `POST /api/ai/outline`、保存した AI案（質問と答え、「AI に質問」のやりとり `draftQuestions` も）は `GET /api/paragraphs/:id/ai`、AI案への質問は `POST /api/paragraphs/:id/ai/:kind/questions`（`bad_question`・`no_result`・`too_many_questions` は 400、`result_changed` は 409）、STEP 3 の「AI に質問」は `POST /api/paragraphs/:id/draft/questions`（`bad_question`・`too_many_questions` は 400、`chat_changed` は 409）と `DELETE`（はじめから）（下書きが空 400 `empty_draft`・AI が使えない 503 `ai_not_configured`・拒否 422 `ai_refusal`・AI の呼び出しの失敗 502 `ai_error`）。練習は `GET/POST /api/practice`（お題と書いたもの・少なければお題を補充）、`POST /api/practice/:id/reply`（次の文を保存して AI の返事をもらう。待つ間に書いたものが変わったら 409 `text_changed`、もう書き終わっていれば 409 `already_finished`。どの練習かは `mode` で送る）、`DELETE /api/practice/:id`（まだ書いていないお題を飛ばす。書いたものは 409 `already_written`）
   - Dropbox のトークン類（バックアップ用）と API キーは `.env` に置き、`node --env-file-if-exists=.env` で読む（daily-note と同じ）。`node:sqlite` の試験段階の警告は `--disable-warning=ExperimentalWarning` で消す（`run-server.sh`・`npm start`・`npm test`）
 - **画面**: ブラウザ側の素の TypeScript で描く 1 ページ（一覧・編集・学習ガイドを切り替える）。フレームワークは使わず、esbuild で束ねる
-  - 画面の切り替えは URL のハッシュ（`#/` = 一覧、`#/p/<id>/<stage>` = 編集、`#/guide` = 学習ガイド、`#/review` = 振り返り、`#/practice` = 練習。`src/shared/route.ts`）。サーバが返すページは `/` だけ
+  - 画面の切り替えは URL のハッシュ（`#/` = 一覧、`#/p/<id>/<stage>` = 編集、`#/guide` = 学習ガイド、`#/review` = 振り返り、`#/practice` = 練習の入口、`#/practice/<種類>`・`#/practice/<番号>` = 練習。`src/shared/route.ts`）。サーバが返すページは `/` だけ
   - DOM は `src/browser/dom.ts` の `h()` で組み、本文などのデータは文字列ノードとして入れる（innerHTML は使わない）
   - 段階の切り替えはページ遷移なしで行う。3 つの段階の `rev` と未保存の状態はブラウザ側で持ち、段階ごとに自動保存する（`src/browser/views/edit.ts`。画面の入口は `View.navigate()` で作り直さずに済むかを聞く）
   - ヘッダの保存の状態は 3 つをまとめて 1 つ出し（競合 > 保存できません > 保存中 > 未保存 > 保存済み）、段階のタイルに段階ごとの状態の行（`src/shared/stage-summary.ts`）と保存の印を出す

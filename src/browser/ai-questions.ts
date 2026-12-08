@@ -7,7 +7,7 @@ import {
 import { askAiQuestion } from './api.js'
 import { h, replace } from './dom.js'
 import { t } from './i18n.js'
-import { errorText } from './ui.js'
+import { errorText, working } from './ui.js'
 
 /**
  * AI案の結果の下の「質問する」欄（`docs/plans/archive/ai-followup-questions.md`）。右ペインの「AI案」の 3 つの欄で使う。
@@ -52,7 +52,7 @@ function bubble(q: { question: string; answer?: string }): HTMLElement[] {
   return [
     h('p', { class: 'ai-q' }, q.question),
     q.answer === undefined
-      ? h('p', { class: 'ai-a pending' }, t().questions.answering)
+      ? h('p', { class: 'ai-a pending' }, working(t().questions.answering))
       : h('p', { class: 'ai-a', lang: 'ja' }, q.answer),
   ]
 }

@@ -8,6 +8,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import type { Ai } from '../src/ai/client.js'
 import type { DraftChatInput } from '../src/ai/draft-chat.js'
 import { AiApiError, AiRefusedError } from '../src/ai/errors.js'
+import type { PracticeReplyInput } from '../src/ai/practice.js'
 import { openDatabase } from '../src/paragraphs/database.js'
 import { createParagraphStore, type ParagraphStore } from '../src/paragraphs/store.js'
 import { CONTENT_SECURITY_POLICY } from '../src/server/guard.js'
@@ -17,6 +18,7 @@ import type { Feedback } from '../src/shared/feedback.js'
 import type { SavedAiResults } from '../src/shared/ideas.js'
 import type {
   PracticeEntry,
+  PracticePair,
   PracticePart,
   PracticeReply,
   PracticeSpec,
@@ -48,6 +50,7 @@ const fakeAi = (methods: Partial<Ai>): Ai => ({
   answerDraftQuestion: () => Promise.reject(new Error('answerDraftQuestion は呼ばれないはず')),
   translate: () => Promise.reject(new Error('translate は呼ばれないはず')),
   createPractice: () => Promise.reject(new Error('createPractice は呼ばれないはず')),
+  createPairs: () => Promise.reject(new Error('createPairs は呼ばれないはず')),
   replyPractice: () => Promise.reject(new Error('replyPractice は呼ばれないはず')),
   ...methods,
 })
@@ -845,15 +848,17 @@ describe('練習', () => {
       topic: `Topic ${i + 1}.`,
       ja: `訳 ${i + 1}`,
       task: 'する。',
+      given: ['First, A.', 'For example, a.', 'Second, B.', 'For instance, b.'],
+      pair: null,
     }))
   const stock = () => fetch(`${base}/api/practice`, { method: 'POST', headers: WRITE, body: '{}' })
   const skip = (id: number) =>
     fetch(`${base}/api/practice/${id}`, { method: 'DELETE', headers: WRITE })
-  const send = (id: number, text: unknown) =>
+  const send = (id: number, text: unknown, mode?: string) =>
     fetch(`${base}/api/practice/${id}/reply`, {
       method: 'POST',
       headers: WRITE,
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, mode }),
     })
   const reply: PracticeReply = {
     comment: 'いいですね',
@@ -943,8 +948,14 @@ describe('練習', () => {
     parts = [{ role: 'example', text: 'For example, I can read.' }]
     await send(id, 'I can read.')
     assert.deepEqual(inputs, [
-      { topic: 'Topic 1.', parts: [], step: 'reason', text: 'It is 静か.' },
-      { topic: 'Topic 1.', parts: reply.parts, step: 'example', text: 'I can read.' },
+      { previous: null, topic: 'Topic 1.', parts: [], step: 'reason', text: 'It is 静か.' },
+      {
+        previous: null,
+        topic: 'Topic 1.',
+        parts: reply.parts,
+        step: 'example',
+        text: 'I can read.',
+      },
     ])
 
     // 待つ間に別の文が書かれたら、返事は残さない
@@ -967,6 +978,95 @@ describe('練習', () => {
     assert.equal(store.savePracticeTurns(id, [{ ...reply, parts: [end], text: 'End.' }]), true)
     assert.equal((await send(id, 'More.')).status, 409)
     assert.equal(store.readPractice(id)?.text, null)
+  })
+
+  it('パーツの練習では、見せた文だけを渡し、1 つ書いたら終わる。どの練習で書いたかを残す', async () => {
+    store.addPractice(topics(2))
+    const [second, first] = store.listPractice()
+    assert.ok(first && second)
+    assert.equal((await send(first.id, 'x', 'diary')).status, 400)
+    const inputs: PracticeReplyInput[] = []
+    ai = fakeAi({
+      async replyPractice(input) {
+        inputs.push(input)
+        return { ...reply, parts: [{ role: input.step, text: 'Fixed.' }] }
+      },
+    })
+    const res = await send(first.id, 'I ate.', 'example')
+    assert.equal(((await res.json()) as { entry: PracticeEntry }).entry.mode, 'example')
+    await send(second.id, 'Good.', 'topic')
+    assert.deepEqual(inputs[0], {
+      previous: null,
+      topic: 'Topic 1.',
+      parts: [{ role: 'reason', text: 'First, A.' }],
+      step: 'example',
+      text: 'I ate.',
+    })
+    assert.equal(inputs[1]?.topic, null)
+    assert.equal(inputs[1]?.parts.length, 4)
+    assert.equal((await send(first.id, 'More.', 'example')).status, 409)
+    assert.equal((await send(first.id, 'More.', 'whole')).status, 409)
+    assert.equal(store.readPractice(first.id)?.text, null)
+  })
+
+  it('2 つのパラグラフのお題は別に溜め、返事にはパラグラフ 1 も渡す', async () => {
+    const pair: PracticePair = {
+      relation: 'contrast',
+      first: ['First, A.', 'Second, B.'],
+      second: ['First, C.', 'Second, D.'],
+    }
+    const recents: string[][] = []
+    const inputs: PracticeReplyInput[] = []
+    let finish = () => {}
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    ai = fakeAi({
+      async createPractice() {
+        await gate
+        return topics(4)
+      },
+      async createPairs(spec) {
+        recents.push(spec.recent)
+        return [{ topic: 'Pair.', ja: '訳', task: '', given: [], pair }]
+      },
+      async replyPractice(input) {
+        inputs.push(input)
+        return { ...reply, parts: [{ role: 'topic', text: 'Despite A, C.' }] }
+      },
+    })
+    const stockPairs = () =>
+      fetch(`${base}/api/practice`, {
+        method: 'POST',
+        headers: WRITE,
+        body: JSON.stringify({ mode: 'second' }),
+      })
+    // 1 つのパラグラフのお題を作っている途中でも、待たずに組のお題を作る
+    const single = stock()
+    const { entries } = (await (await stockPairs()).json()) as { entries: PracticeEntry[] }
+    finish()
+    await single
+    const id = entries.find((e) => e.pair !== null)?.id ?? 0
+    assert.equal((await send(id, 'x', 'whole')).status, 400)
+    assert.equal(store.readPractice(id)?.writtenAt, null)
+    const res = await send(id, 'Despite A, C.', 'second')
+    assert.equal(((await res.json()) as { entry: PracticeEntry }).entry.mode, 'second')
+    assert.deepEqual(inputs, [
+      {
+        previous: {
+          topic: 'Pair.',
+          parts: pair.first.map((text) => ({ role: 'reason', text })),
+        },
+        topic: null,
+        parts: pair.second.map((text) => ({ role: 'reason', text })),
+        step: 'topic',
+        text: 'Despite A, C.',
+      },
+    ])
+    await stockPairs()
+    assert.deepEqual(recents, [[], ['Pair.']])
+    const other = store.listPractice().find((e) => e.pair === null)?.id ?? 0
+    assert.equal((await send(other, 'x', 'second')).status, 400)
   })
 
   it('まだ書いていないお題だけ飛ばせる', async () => {

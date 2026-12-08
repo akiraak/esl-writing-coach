@@ -1,13 +1,18 @@
 import type { Role } from '../../shared/outline-roles.js'
 import {
+  givenParts,
   guideOf,
   MAX_PRACTICE_TEXT,
   needsStock,
   nextPractice,
   type PracticeEntry,
+  type PracticeGuide,
+  type PracticeMode,
   type PracticePart,
   type PracticeTurn,
   partsOf,
+  showsTopic,
+  supportParts,
 } from '../../shared/practice.js'
 import { routeHash } from '../../shared/route.js'
 import { type DiffPiece, diffWords } from '../../shared/word-diff.js'
@@ -21,13 +26,14 @@ import {
 import { h, replace } from '../dom.js'
 import { t } from '../i18n.js'
 import { ROLE_KEY } from '../role-list.js'
-import { errorBox, errorText, formatDate, header } from '../ui.js'
+import { errorBox, errorText, header, working } from '../ui.js'
 import { STATIC_VIEW, type View } from '../view.js'
 
 /**
  * 練習: topic sentence にサポートを書き、detail・結論まで 1 文ずつ進める（`docs/plans/archive/support-practice.md`）。
  *
- * - `#/practice` = まだ書いていないお題、`#/practice/<番号>` = 書いたもの。どちらも同じ形で、下に今までに書いたものを並べる
+ * - `#/practice/whole` = まだ書いていないお題、`#/practice/<番号>` = 書いたもの。どちらも同じ形（種類を選ぶ所と一覧は `practice-home.ts`）
+ * - `#/practice/support` など = 1 つのパーツだけの練習。要る文を見せて 1 つだけ書く（`docs/plans/archive/practice-parts.md`）
  * - 「書けた」を押したら保存して AI の返事をもらう。押す前の書きかけはブラウザに覚える
  * - お題が少なくなったら、次をまとめて裏で作っておく（`needsStock`）
  */
@@ -35,21 +41,22 @@ import { STATIC_VIEW, type View } from '../view.js'
 const entryHash = (id: number) => routeHash({ name: 'practice-entry', id })
 
 /** 前の形の練習（`esl-writing.practice.`・`esl-writing.writing.`）の書きかけと混ざらないよう、別の名前にする。 */
-const draftKey = (id: number) => `esl-writing.topic.${id}`
+const draftKey = (id: number, mode: PracticeMode) =>
+  `esl-writing.topic.${id}${mode === 'whole' ? '' : `.${mode}`}`
 
-function loadDraft(id: number): string | null {
+function loadDraft(id: number, mode: PracticeMode): string | null {
   try {
-    return localStorage.getItem(draftKey(id))
+    return localStorage.getItem(draftKey(id, mode))
   } catch {
     return null
   }
 }
 
 /** 書きかけを覚える（null なら消す）。 */
-function storeDraft(id: number, text: string | null): void {
+function storeDraft(id: number, mode: PracticeMode, text: string | null): void {
   try {
-    if (text === null) localStorage.removeItem(draftKey(id))
-    else localStorage.setItem(draftKey(id), text)
+    if (text === null) localStorage.removeItem(draftKey(id, mode))
+    else localStorage.setItem(draftKey(id, mode), text)
   } catch {
     // 覚えられなくても、この画面を開いている間は書ける
   }
@@ -75,10 +82,37 @@ function marked(pieces: readonly DiffPiece[], tag: 'del' | 'ins'): (Node | strin
   return pieces.map((p) => (p.changed ? h(tag, {}, p.text) : p.text))
 }
 
-const PART_LABEL: Readonly<Record<PracticePart['role'], string>> = {
+/** 役割の名前（授業の呼び方。どちらの UI でも英語）。 */
+export const PART_LABEL: Readonly<Record<Role, string>> = {
+  topic: 'Topic sentence',
   reason: 'Support',
   example: 'Detail',
   conclusion: 'Conclusion',
+}
+
+/** 指示・説明・書き出しの例（始める前の説明と、次に書く文の指示）。 */
+export function guideNodes(g: PracticeGuide): HTMLElement[] {
+  return [
+    h('h2', { lang: 'en' }, g.instruction),
+    h('p', { lang: 'ja' }, g.ja),
+    h('small', { class: 'muted' }, t().practice.starter(g.starter)),
+  ]
+}
+
+/** 練習の名前（選ぶ所・練習の画面・一覧）。 */
+export function modeLabel(mode: PracticeMode): string {
+  if (mode === 'whole') return t().practice.whole
+  return mode === 'second' ? '2nd topic sentence' : PART_LABEL[mode]
+}
+
+/** パラグラフの文の並び（サポートには番号を振る）。 */
+function sentences(parts: readonly PracticePart[]): HTMLElement[] {
+  let supports = 0
+  return parts.map((p) => {
+    if (p.role === 'reason') supports += 1
+    const label = p.role === 'reason' ? `Support ${supports}` : PART_LABEL[p.role]
+    return sentence(p.role, label, p.text)
+  })
 }
 
 /** 書いた文と直した文の比較と、AI の返事。直した文が無ければ（ヒントだけのとき）書いた文だけを出す。 */
@@ -111,70 +145,56 @@ function replyCard(turn: PracticeTurn): HTMLElement {
   )
 }
 
-/** `id` が null なら、まだ書いていないお題を出す。 */
-export function renderPractice(app: HTMLElement, id: number | null): View {
+/** `id` が null なら、まだ書いていないお題を出す。`id` があれば、どの練習かは書いたものに合わせる。 */
+export function renderPractice(
+  app: HTMLElement,
+  id: number | null,
+  initialMode: PracticeMode = 'whole',
+): View {
   const m = t().practice
   let alive = true
+  let mode = initialMode
+  const kind = h('b', {})
   const work = h('section', {}, h('p', { class: 'muted' }, t().loading))
-  const past = h('section', { class: 'rv-section' })
   replace(
     app,
     header([h('span', { class: 'crumb' }, '／ ', h('b', {}, t().header.practice))]),
-    h('main', { class: 'gpage' }, h('div', { class: 'pr-wrap' }, work, past)),
-  )
-
-  function drawPast(entries: readonly PracticeEntry[], current: number | null): void {
-    const written = entries
-      .filter((e) => e.writtenAt !== null && e.id !== current)
-      .toSorted((a, b) => (b.writtenAt ?? '').localeCompare(a.writtenAt ?? ''))
-    past.hidden = written.length === 0
-    replace(
-      past,
-      h('h2', {}, m.history),
+    h(
+      'main',
+      { class: 'gpage' },
       h(
-        'ul',
-        { class: 'pr-history' },
-        ...written.map((e) =>
-          h(
-            'li',
-            {},
-            h(
-              'a',
-              { href: entryHash(e.id), lang: 'en' },
-              h('b', {}, e.topic),
-              h(
-                'span',
-                {},
-                [...partsOf(e.turns).map((p) => p.text), e.text ?? ''].join(' ').trim(),
-              ),
-            ),
-            h('small', { class: 'muted' }, formatDate(e.writtenAt ?? e.createdAt)),
-          ),
+        'div',
+        { class: 'pr-wrap' },
+        h(
+          'div',
+          { class: 'pr-top' },
+          h('a', { href: routeHash({ name: 'practice-home' }) }, m.toHome),
+          kind,
         ),
+        work,
       ),
-    )
-  }
+    ),
+  )
 
   /** まだ書いていないお題を出す。無ければ作るのを待つ。 */
   async function showNext(): Promise<void> {
     try {
       let state = await readPractice()
       if (!alive) return
-      drawPast(state.entries, null)
-      if (nextPractice(state.entries) === null) {
+      if (nextPractice(state.entries, mode) === null) {
         if (!state.aiConfigured) {
           replace(work, h('p', { class: 'muted' }, m.noAi))
           return
         }
-        replace(work, h('p', { class: 'muted' }, m.creating))
-        state = await stockPractice()
+        replace(work, h('p', { class: 'pr-creating' }, working(m.creating)))
+        state = await stockPractice(mode)
         if (!alive) return
       }
-      const entry = nextPractice(state.entries)
+      const entry = nextPractice(state.entries, mode)
       if (entry === null) throw new Error(m.noPrompt)
       drawEntry(entry, state)
       // 次のお題で待たないように作っておく。失敗しても、お題が無くなったときにもう一度作る
-      if (state.aiConfigured && needsStock(state.entries)) stockPractice().catch(() => {})
+      if (state.aiConfigured && needsStock(state.entries, mode)) stockPractice(mode).catch(() => {})
     } catch (e) {
       if (!alive) return
       const retry = h('button', { class: 'btn', type: 'button' }, m.retry)
@@ -199,9 +219,9 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
       spellcheck: 'false',
       'aria-label': m.input,
     })
-    input.value = loadDraft(entry.id) ?? entry.text ?? ''
+    input.value = loadDraft(entry.id, mode) ?? entry.text ?? ''
     const send = h('button', { class: 'btn pri', type: 'button' })
-    const next = h('button', { class: 'btn', type: 'button' })
+    const next = h('button', { type: 'button' })
     const message = h('p', { class: 'error pr-message' })
     const paragraph = h('div', { class: 'pr-paragraph' })
     const replies = h('div', {})
@@ -214,7 +234,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
       next.disabled = busy !== null
       // 返事を待つ間に書き換えると、どの文への返事か分からなくなる
       input.readOnly = busy !== null
-      replace(send, busy === 'send' ? m.sending : m.send)
+      replace(send, busy === 'send' ? working(m.sending) : m.send)
       replace(next, entry.writtenAt === null ? m.skip : m.next)
       replace(message, error)
     }
@@ -222,16 +242,24 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
     /** ここまでのパラグラフ・返事・次にすること。 */
     function drawProgress(): void {
       const parts = partsOf(entry.turns)
-      let supports = 0
-      replace(
-        paragraph,
-        sentence('topic', 'Topic sentence', entry.topic, entry.ja),
-        ...parts.map((p) => {
-          if (p.role === 'reason') supports += 1
-          const label = p.role === 'reason' ? `Support ${supports}` : PART_LABEL[p.role]
-          return sentence(p.role, label, p.text)
-        }),
-      )
+      const topic = showsTopic(mode)
+        ? sentence('topic', PART_LABEL.topic, entry.topic, entry.ja)
+        : null
+      const shown = givenParts(entry.given, mode)
+      // topic sentence を書いたときは、パラグラフの頭に置く
+      const all = mode === 'topic' ? [...parts, ...shown] : [...shown, ...parts]
+      if (entry.pair === null) replace(paragraph, topic, ...sentences(all))
+      else {
+        const { first, second } = entry.pair
+        replace(
+          paragraph,
+          h('h2', { lang: 'en' }, 'Paragraph 1'),
+          topic,
+          ...sentences(supportParts(first)),
+          h('h2', { lang: 'en' }, 'Paragraph 2'),
+          ...sentences([...parts, ...supportParts(second)]),
+        )
+      }
       const last = entry.turns.at(-1)
       const earlier = entry.turns.slice(0, -1)
       replace(
@@ -246,18 +274,15 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
             ),
         last === undefined ? null : replyCard(last),
       )
-      const g = guideOf(entry, parts)
+      const g = guideOf(entry, parts, mode)
       replace(
         guide,
         ...(g === null
-          ? [h('h2', {}, m.finished)]
-          : [
-              h('h2', { lang: 'en' }, g.instruction),
-              h('p', { lang: 'ja' }, g.ja),
-              h('small', { class: 'muted' }, m.starter(g.starter)),
-            ]),
+          ? [h('h2', {}, mode === 'whole' ? m.finished : m.partFinished)]
+          : guideNodes(g)),
       )
       for (const el of [input, send, hint]) el.hidden = g === null
+      next.className = g === null ? 'btn pri' : 'btn'
     }
 
     async function submit(): Promise<void> {
@@ -268,7 +293,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
       error = ''
       sync()
       try {
-        entry = await sendPractice(entry.id, sent)
+        entry = await sendPractice(entry.id, sent, mode)
       } catch (e) {
         // 返事をもらえなくても、書いたものは保存できていることが多い。確かめてから知らせる
         const saved = await readPractice().then(
@@ -279,7 +304,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
         error = entry.text === sent ? m.savedOnly(errorText(e)) : m.failed(errorText(e))
       }
       const replied = entry.turns.length > turns && entry.turns.at(-1)?.text === sent
-      if (replied || entry.text === sent) storeDraft(entry.id, null)
+      if (replied || entry.text === sent) storeDraft(entry.id, mode, null)
       if (!alive) return
       busy = null
       // 読み直しても・表示の言語を切り替えても、この続きが出るようにする（hashchange は起きない）
@@ -289,13 +314,15 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
       drawProgress()
       sync()
       if (replied) {
-        input.focus({ preventScroll: true })
+        // 書き終わったら、Enter で次のお題へ進める
+        const target = input.hidden ? next : input
+        target.focus({ preventScroll: true })
         paragraph.scrollIntoView({ block: 'start' })
       }
     }
 
     input.addEventListener('input', () => {
-      storeDraft(entry.id, text() === (entry.text ?? '') ? null : input.value)
+      storeDraft(entry.id, mode, text() === (entry.text ?? '') ? null : input.value)
       sync()
     })
     input.addEventListener('keydown', (event) => {
@@ -306,7 +333,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
     send.addEventListener('click', () => void submit())
     next.addEventListener('click', async () => {
       if (entry.writtenAt !== null) {
-        location.hash = routeHash({ name: 'practice' })
+        location.hash = routeHash({ name: 'practice', mode })
         return
       }
       if (text() !== '' && !window.confirm(m.skipConfirm)) return
@@ -321,7 +348,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
         sync()
         return
       }
-      storeDraft(entry.id, null)
+      storeDraft(entry.id, mode, null)
       if (alive) await showNext()
     })
 
@@ -339,16 +366,22 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
     input.focus()
   }
 
-  if (id === null) void showNext()
-  else {
+  if (id === null) {
+    replace(kind, modeLabel(mode))
+    void showNext()
+  } else {
     readPractice().then(
       (state) => {
         if (!alive) return
-        drawPast(state.entries, id)
         const entry = state.entries.find((e) => e.id === id)
         if (entry === undefined) {
           replace(work, h('p', {}, m.missing), h('a', { href: '#/practice' }, m.toPractice))
-        } else drawEntry(entry, state)
+        } else {
+          if (entry.writtenAt !== null) mode = entry.mode
+          else if (entry.pair !== null) mode = 'second'
+          replace(kind, modeLabel(mode))
+          drawEntry(entry, state)
+        }
       },
       (e: unknown) => replace(work, errorBox(e)),
     )

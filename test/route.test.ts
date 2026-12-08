@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { PRACTICE_MODES } from '../src/shared/practice.js'
 import { parseRoute, type Route, routeHash } from '../src/shared/route.js'
 
 describe('parseRoute', () => {
@@ -8,7 +9,11 @@ describe('parseRoute', () => {
     assert.deepEqual(parseRoute('#/'), { name: 'list' })
     assert.deepEqual(parseRoute('#/guide'), { name: 'guide' })
     assert.deepEqual(parseRoute('#/review'), { name: 'review' })
-    assert.deepEqual(parseRoute('#/practice'), { name: 'practice' })
+    assert.deepEqual(parseRoute('#/practice'), { name: 'practice-home' })
+    assert.deepEqual(parseRoute('#/practice/list'), { name: 'practice-home' })
+    assert.deepEqual(parseRoute('#/practice/whole'), { name: 'practice', mode: 'whole' })
+    assert.deepEqual(parseRoute('#/practice/support'), { name: 'practice', mode: 'reason' })
+    assert.deepEqual(parseRoute('#/practice/second-topic'), { name: 'practice', mode: 'second' })
     assert.deepEqual(parseRoute('#/practice/12'), { name: 'practice-entry', id: 12 })
   })
 
@@ -50,7 +55,8 @@ describe('parseRoute', () => {
       { name: 'list' },
       { name: 'guide' },
       { name: 'review' },
-      { name: 'practice' },
+      ...PRACTICE_MODES.map((mode): Route => ({ name: 'practice', mode })),
+      { name: 'practice-home' },
       { name: 'practice-entry', id: 3 },
       { name: 'edit', id: '2026-11-08-a', stage: 'outline' },
     ]

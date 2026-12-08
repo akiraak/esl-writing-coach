@@ -729,10 +729,38 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .pr-result .pr-comment { margin-top: .6rem; }
 .pr-result ul { margin: 0; padding-left: 1.2rem; }
 .pr-en { font-family: var(--serif); font-size: 17px; line-height: 1.6; white-space: pre-wrap; }
-.pr-history { margin: 0; padding: .4rem 1.2rem; list-style: none; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
-.pr-history li { display: flex; align-items: center; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--line-soft); }
-.pr-history li:last-child { border-bottom: 0; }
-.pr-history li small { flex: none; }
-.pr-history a { flex: 1; min-width: 0; font-family: var(--serif); font-size: 15px; color: inherit; text-decoration: none; }
-.pr-history a:hover b { text-decoration: underline; }
-.pr-history a span { display: block; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.pr-history { margin: 0; padding: 0; list-style: none; }
+.pr-history a { display: block; margin-bottom: .9rem; padding: 1rem 1.3rem; background: var(--card); border: 1px solid transparent; border-radius: 14px; box-shadow: var(--shadow); color: inherit; text-decoration: none; }
+.pr-history a:hover { border-color: var(--brand); }
+.pr-history h2 { margin: 0; font-family: var(--serif); font-size: 18px; }
+.pr-history small { display: block; }
+.pr-history p { margin: .6rem 0; font-family: var(--serif); font-size: 16px; line-height: 1.7; white-space: pre-wrap; }
+.pr-history p span { padding: .05em .2em; border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.pr-modes { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.pr-modes button { font: inherit; cursor: pointer; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--soft); font-size: 13px; }
+.pr-modes button:hover { border-color: var(--brand); }
+.pr-modes button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+.pr-paragraph h2 { margin: .5rem 0 .1rem; font-size: 13px; color: var(--soft); }
+.pr-paragraph .pr-sentence + h2 { margin-top: .7rem; padding-top: .9rem; border-top: 1px solid var(--line-soft); }
+.pr-top { display: flex; align-items: baseline; justify-content: space-between; margin: -1rem 0 .8rem; font-size: 13px; }
+.pr-home h1 { margin: 0 0 .8rem; font-family: var(--serif); font-size: 22px; }
+.pr-start { margin-bottom: 2.4rem; padding: 1.1rem 1.3rem; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
+.pr-start .pr-guide { margin: 0; min-height: 6.6rem; }
+.pr-start .pr-actions { justify-content: flex-end; }
+.pr-creating { margin: 0; padding: 2.4rem 1.3rem; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); color: var(--soft); text-align: center; }
+
+/* --- AI を待つ間の動く点（`ui.ts` の `working`） ---------------------------- */
+.working { display: inline-flex; align-items: center; gap: .55em; }
+.working-dots { display: inline-flex; gap: .25em; }
+.working-dots i { width: .45em; height: .45em; border-radius: 50%; background: currentColor; animation: working 1200ms ease-in-out infinite; }
+@keyframes working {
+  0%, 60%, 100% { opacity: .25; transform: none; }
+  30% { opacity: 1; transform: translateY(-.25em) scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working-dots i { animation-name: working-fade; }
+}
+@keyframes working-fade {
+  0%, 60%, 100% { opacity: .25; }
+  30% { opacity: 1; }
+}

@@ -3,7 +3,7 @@ import { type AiCard, cardFrame, whenLabels } from './ai-pane.js'
 import { readFeedback, scoreParagraph } from './api.js'
 import { h, replace } from './dom.js'
 import { t } from './i18n.js'
-import { errorText, fixLine, formatDate, formatTime } from './ui.js'
+import { errorText, fixLine, formatDate, formatTime, working } from './ui.js'
 
 /**
  * 編集画面の右ペインの採点のカード（AI の採点と指摘。`docs/plans/archive/ai-scoring.md`）。並べ方は `ai-pane.ts`。
@@ -69,7 +69,7 @@ export function createFeedbackPanel(options: FeedbackPanelOptions): FeedbackPane
   function sync(): void {
     const empty = options.draftText().trim() === ''
     button.disabled = busy || empty || !configured || !loaded
-    replace(button, busy ? m.busy : feedback === null ? m.button : m.again)
+    replace(button, busy ? working(m.busy) : feedback === null ? m.button : m.again)
     replace(
       note,
       !loaded

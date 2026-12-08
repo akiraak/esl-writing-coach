@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { log } from '../log.js'
 import {
+  isPracticeMode,
   type PracticeEntry,
+  type PracticeMode,
   type PracticeTopic,
   type PracticeTurn,
   parsePracticeTopic,
@@ -21,11 +23,11 @@ export interface PracticeStore {
   listPractice(): PracticeEntry[]
   /** 無ければ（飛ばしたものも）null。 */
   readPractice(id: number): PracticeEntry | null
-  /** 最近の topic sentence（新しい順。飛ばしたものも含む）。 */
-  recentPracticeTopics(): string[]
+  /** 最近の topic sentence（新しい順。飛ばしたものも含む）。`pairs` なら 2 つのパラグラフのお題だけ、でなければそれ以外。 */
+  recentPracticeTopics(pairs: boolean): string[]
   addPractice(topics: readonly PracticeTopic[]): void
-  /** 返事をもらう前に、書いた文を残す。 */
-  savePracticeText(id: number, text: string): void
+  /** 返事をもらう前に、書いた文と、どの練習で書いたかを残す。 */
+  savePracticeText(id: number, text: string, mode?: PracticeMode): void
   /** やりとりを書き、返事待ちの文を空ける。返事をもらった文（最後の `text`）が今の返事待ちの文と違えば書かずに false。 */
   savePracticeTurns(id: number, turns: readonly PracticeTurn[]): boolean
   /** まだ書いていないお題を飛ばす。飛ばしたら true（無い・もう書いたなら false）。 */
@@ -37,9 +39,11 @@ export function createPracticeStore(db: DatabaseSync, now: () => string): Practi
     'SELECT * FROM practice_topics WHERE skipped_at IS NULL ORDER BY id DESC',
   )
   const selectOne = db.prepare('SELECT * FROM practice_topics WHERE id = ? AND skipped_at IS NULL')
-  const selectRecent = db.prepare('SELECT json FROM practice_topics ORDER BY id DESC LIMIT ?')
+  const selectRecent = db.prepare('SELECT json FROM practice_topics ORDER BY id DESC')
   const insert = db.prepare('INSERT INTO practice_topics (json, created_at) VALUES (?, ?)')
-  const updateText = db.prepare('UPDATE practice_topics SET text = ?, written_at = ? WHERE id = ?')
+  const updateText = db.prepare(
+    'UPDATE practice_topics SET text = ?, written_at = ?, mode = ? WHERE id = ?',
+  )
   const updateTurns = db.prepare(
     'UPDATE practice_topics SET turns_json = ?, text = NULL WHERE id = ? AND text = ?',
   )
@@ -62,6 +66,7 @@ export function createPracticeStore(db: DatabaseSync, now: () => string): Practi
       createdAt: String(row['created_at']),
       text: typeof text === 'string' ? text : null,
       turns,
+      mode: isPracticeMode(row['mode']) ? row['mode'] : 'whole',
       writtenAt: typeof writtenAt === 'string' ? writtenAt : null,
     }
   }
@@ -74,21 +79,24 @@ export function createPracticeStore(db: DatabaseSync, now: () => string): Practi
       const row = selectOne.get(id)
       return row === undefined ? null : toEntry(row)
     },
-    recentPracticeTopics() {
+    recentPracticeTopics(pairs) {
       return selectRecent
-        .all(RECENT_TOPICS)
-        .flatMap((row) => parsePracticeTopic(String(row['json']))?.topic ?? [])
+        .all()
+        .flatMap((row) => parsePracticeTopic(String(row['json'])) ?? [])
+        .filter((topic) => (topic.pair !== null) === pairs)
+        .slice(0, RECENT_TOPICS)
+        .map((topic) => topic.topic)
     },
     addPractice(topics) {
       const createdAt = now()
       transaction(db, () => {
-        for (const { topic, ja, task } of topics) {
-          insert.run(JSON.stringify({ topic, ja, task }), createdAt)
+        for (const { topic, ja, task, given, pair } of topics) {
+          insert.run(JSON.stringify({ topic, ja, task, given, pair }), createdAt)
         }
       })
     },
-    savePracticeText(id, text) {
-      updateText.run(text, now(), id)
+    savePracticeText(id, text, mode = 'whole') {
+      updateText.run(text, now(), mode, id)
     },
     savePracticeTurns(id, turns) {
       const text = turns.at(-1)?.text ?? ''

@@ -31,11 +31,15 @@ import {
 import {
   buildPracticePrompt,
   buildPracticeReplyPrompt,
+  PAIR_REPLY_SYSTEM,
+  PAIR_SCHEMA,
+  PAIR_SYSTEM,
   PRACTICE_REPLY_SCHEMA,
   PRACTICE_REPLY_SYSTEM,
   PRACTICE_SCHEMA,
   PRACTICE_SYSTEM,
   type PracticeReplyInput,
+  parsePairOutput,
   parsePracticeOutput,
   parsePracticeReplyOutput,
 } from './practice.js'
@@ -94,6 +98,8 @@ export interface Ai {
   translate(input: TranslationInput): Promise<{ title: string; sentences: string[] }>
   /** 練習のお題（topic sentence）をまとめて作る。 */
   createPractice(spec: PracticeSpec): Promise<PracticeTopic[]>
+  /** 2 つのパラグラフのお題（2 つ目の topic sentence を書く練習）をまとめて作る。 */
+  createPairs(spec: PracticeSpec): Promise<PracticeTopic[]>
   /** 練習で書いた文を、サポートと detail などに分けて直す（判定はしない）。 */
   replyPractice(input: PracticeReplyInput): Promise<PracticeReply>
 }
@@ -172,9 +178,18 @@ export function createAi(callJson: CallJson): Ai {
       })
       return parsePracticeOutput(text, spec)
     },
+    async createPairs(spec) {
+      const { text } = await callJson({
+        system: PAIR_SYSTEM,
+        user: buildPracticePrompt(spec),
+        schema: PAIR_SCHEMA,
+        effort: 'medium',
+      })
+      return parsePairOutput(text, spec)
+    },
     async replyPractice(input) {
       const { text } = await callJson({
-        system: PRACTICE_REPLY_SYSTEM,
+        system: input.previous === null ? PRACTICE_REPLY_SYSTEM : PAIR_REPLY_SYSTEM,
         user: buildPracticeReplyPrompt(input),
         schema: PRACTICE_REPLY_SCHEMA,
         effort: 'medium',

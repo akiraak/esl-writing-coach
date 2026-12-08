@@ -403,7 +403,31 @@ describe('採点と AI案', () => {
     }
   })
 
-  it('版 6 の DB を開くと、前の練習の記録を残したまま版 7（今の練習の表）に上がる', async () => {
+  it('版 7 の DB を開くと、練習で書いたものはパラグラフ全体の練習として読める', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
+    try {
+      const file = path.join(dir, 'v7.db')
+      const v7 = openDatabase(file)
+      v7.exec(`
+        ALTER TABLE practice_topics DROP COLUMN mode;
+        UPDATE meta SET value = '7' WHERE key = 'schema_version';
+        INSERT INTO practice_topics (json, created_at, text, written_at)
+        VALUES ('{"topic":"T.","ja":"訳","task":"する。"}', 'x', 'Mine.', 'y');
+      `)
+      v7.close()
+      const db = openDatabase(file)
+      assert.equal(readMeta(db, 'schema_version'), String(SCHEMA_VERSION))
+      const [entry] = createParagraphStore(db).listPractice()
+      assert.equal(entry?.text, 'Mine.')
+      assert.equal(entry?.mode, 'whole')
+      assert.deepEqual(entry?.given, [])
+      db.close()
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('版 6 の DB を開くと、前の練習の記録を残したまま今の版（今の練習の表）に上がる', async () => {
     const dir = await mkdtemp(path.join(tmpdir(), 'esl-db-'))
     try {
       const file = path.join(dir, 'v6.db')
@@ -415,7 +439,7 @@ describe('採点と AI案', () => {
       `)
       v6.close()
       const db = openDatabase(file)
-      assert.equal(readMeta(db, 'schema_version'), '7')
+      assert.equal(readMeta(db, 'schema_version'), String(SCHEMA_VERSION))
       assert.equal(db.prepare('SELECT text FROM writing_prompts').get()?.['text'], 'Mine.')
       assert.deepEqual(createParagraphStore(db).listPractice(), [])
       db.close()

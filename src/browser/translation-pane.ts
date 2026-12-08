@@ -4,7 +4,7 @@ import { type AiCard, cardFrame, whenLabels } from './ai-pane.js'
 import { readTranslation, translateParagraph } from './api.js'
 import { h, replace } from './dom.js'
 import { t } from './i18n.js'
-import { errorText, formatDate, formatTime } from './ui.js'
+import { errorText, formatDate, formatTime, working } from './ui.js'
 
 /**
  * 編集画面の右ペインの日本語訳のカード（`docs/plans/archive/draft-translation.md`）。STEP 3 の「翻訳」のタブに出る。並べ方は `ai-pane.ts`。
@@ -62,7 +62,7 @@ export function createTranslationPanel(options: TranslationPanelOptions): Transl
   function sync(): void {
     const noDraft = options.draftText().trim() === ''
     button.disabled = busy || noDraft || !configured || !loaded
-    replace(button, busy ? m.busy : translation === null ? m.button : m.again)
+    replace(button, busy ? working(m.busy) : translation === null ? m.button : m.again)
     replace(
       note,
       !loaded

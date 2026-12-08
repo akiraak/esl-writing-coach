@@ -1,3 +1,4 @@
+import { PRACTICE_MODES, type PracticeMode } from './practice.js'
 import { isStage, type Stage } from './types.js'
 
 /**
@@ -9,7 +10,9 @@ import { isStage, type Stage } from './types.js'
  * | `#/p/<id>`・`#/p/<id>/<stage>` | 編集（段階を省けば課題。なくした段階 `ideas` はアウトラインとして開く） |
  * | `#/guide` | 学習ガイド |
  * | `#/review` | 間違いの振り返り |
- * | `#/practice`・`#/practice/<番号>` | 練習のお題・書いたもの |
+ * | `#/practice`（前の URL の `#/practice/list` も） | 練習の入口（種類を選ぶ所と、練習したものの一覧） |
+ * | `#/practice/whole`・`#/practice/<番号>` | パラグラフ全体の練習・書いたもの |
+ * | `#/practice/topic`・`second-topic`・`support`・`detail`・`conclusion` | 1 つのパーツだけの練習 |
  *
  * id の形はサーバが確かめる（`src/paragraphs/naming.ts`）。ここでは `/` を含まないことだけ見る。
  */
@@ -19,9 +22,20 @@ export type Route =
   | { name: 'edit'; id: string; stage: Stage }
   | { name: 'guide' }
   | { name: 'review' }
-  | { name: 'practice' }
+  | { name: 'practice'; mode: PracticeMode }
+  | { name: 'practice-home' }
   | { name: 'practice-entry'; id: number }
   | { name: 'not-found'; hash: string }
+
+/** パーツの練習の URL の名前（授業の呼び方）。 */
+const MODE_PATH: Readonly<Record<PracticeMode, string>> = {
+  whole: '/practice/whole',
+  topic: '/practice/topic',
+  second: '/practice/second-topic',
+  reason: '/practice/support',
+  example: '/practice/detail',
+  conclusion: '/practice/conclusion',
+}
 
 export const DEFAULT_STAGE: Stage = 'assignment'
 
@@ -33,7 +47,10 @@ export function parseRoute(hash: string): Route {
   if (path === '' || path === '/') return { name: 'list' }
   if (path === '/guide') return { name: 'guide' }
   if (path === '/review') return { name: 'review' }
-  if (path === '/practice') return { name: 'practice' }
+  for (const mode of PRACTICE_MODES) {
+    if (path === MODE_PATH[mode]) return { name: 'practice', mode }
+  }
+  if (path === '/practice' || path === '/practice/list') return { name: 'practice-home' }
   const question = /^\/practice\/(\d{1,9})$/.exec(path)
   if (question !== null) return { name: 'practice-entry', id: Number(question[1]) }
   const m = /^\/p\/([^/]+)(?:\/([^/]+))?\/?$/.exec(path)
@@ -60,6 +77,8 @@ export function routeHash(route: Route): string {
     case 'review':
       return '#/review'
     case 'practice':
+      return `#${MODE_PATH[route.mode]}`
+    case 'practice-home':
       return '#/practice'
     case 'practice-entry':
       return `#/practice/${route.id}`

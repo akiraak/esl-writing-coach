@@ -7,7 +7,7 @@ import type {
   SavedAiResults,
   ThemeSuggestion,
 } from '../shared/ideas.js'
-import type { PracticeEntry } from '../shared/practice.js'
+import type { PracticeEntry, PracticeMode } from '../shared/practice.js'
 import type { ReviewEntry } from '../shared/review.js'
 import type { Translation } from '../shared/translation.js'
 import type {
@@ -211,14 +211,18 @@ export function readPractice(): Promise<PracticeState> {
 }
 
 /** お題が少なければ、まとめて作る（作っている途中なら、それを待つ）。 */
-export function stockPractice(): Promise<PracticeState> {
-  return request<PracticeState>('POST', '/api/practice', {})
+export function stockPractice(mode: PracticeMode): Promise<PracticeState> {
+  return request<PracticeState>('POST', '/api/practice', { mode })
 }
 
 /** 書いたものを保存して、AI の返事をもらう。 */
-export async function sendPractice(id: number, text: string): Promise<PracticeEntry> {
-  return (await request<{ entry: PracticeEntry }>('POST', `${practicePath(id)}/reply`, { text }))
-    .entry
+export async function sendPractice(
+  id: number,
+  text: string,
+  mode: PracticeMode,
+): Promise<PracticeEntry> {
+  const path = `${practicePath(id)}/reply`
+  return (await request<{ entry: PracticeEntry }>('POST', path, { text, mode })).entry
 }
 
 /** まだ書いていないお題を飛ばす。 */

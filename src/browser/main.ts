@@ -7,6 +7,7 @@ import { renderEdit } from './views/edit.js'
 import { renderGuide } from './views/guide.js'
 import { renderList } from './views/list.js'
 import { renderPractice } from './views/practice.js'
+import { renderPracticeHome } from './views/practice-home.js'
 import { renderReview } from './views/review.js'
 
 /**
@@ -62,7 +63,10 @@ function render(rebuild = false): void {
       current = renderReview(app, previousSaved)
       break
     case 'practice':
-      current = renderPractice(app, null)
+      current = renderPractice(app, null, route.mode)
+      break
+    case 'practice-home':
+      current = renderPracticeHome(app)
       break
     case 'practice-entry':
       current = renderPractice(app, route.id)
