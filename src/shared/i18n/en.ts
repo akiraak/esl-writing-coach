@@ -531,6 +531,7 @@ export const en: Messages = {
     skipConfirm: 'Discard what you have written and get a different topic?',
     next: 'Next topic →',
     wrote: 'You wrote',
+    corrected: 'Corrected',
     tips: 'Good to remember',
     earlier: (n: number) => (n === 1 ? '1 earlier reply' : `${n} earlier replies`),
     finished: 'Your paragraph is complete.',

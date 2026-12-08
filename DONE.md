@@ -47,3 +47,4 @@
 - 2026-12-06 パラグラフのパーツの練習（ヘッダの「練習」。AI が作った短い文章の空欄に TS・つなぎの TS・S・D・CS を書き、お手本と比べる・AI に見てもらう。次のお題は 1 つ作り置き。本物でお題を種類ごとに 2 個、よい文と外した文の判定を 1 回ずつ確かめた。[plan](docs/plans/archive/parts-practice.md)）
 - 2026-12-07 練習を、穴埋めから「やさしいお題で短く書く」形に作り直す（問い 1 つに自分のことを自由に書く。日本語混じりも可、判定なし。AI は自然な英語と続きの問いを返す。お題は 10 個ずつ作り置き。穴埋めの記録は DB に残すだけ。本物の AI とヘッドレスの Chrome で確かめた。[plan](docs/plans/archive/free-writing-practice.md)）
 - 2026-12-07 練習を「topic sentence にサポートを書く」形にする（ESL の定番の topic sentence に、サポート → detail → 2 つ目 → 結論と 1 文ずつ書く。AI は書いた内容をサポートと detail に分けて直す。本物の AI とヘッドレスの Chrome で結論まで確かめた。[plan](docs/plans/archive/support-practice.md)）
+- 2026-12-08 練習の返事に、書いた文と直した文の比較を出す（並べて、消えた語を赤・変わった語と足した語を緑に。前のやりとりにも出る。[plan](docs/plans/archive/practice-compare.md)）

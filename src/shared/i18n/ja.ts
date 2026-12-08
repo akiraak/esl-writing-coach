@@ -582,6 +582,7 @@ export const ja = {
     skipConfirm: '書きかけの文を消して、別のお題にしますか？',
     next: '次のお題 →',
     wrote: '書いた文',
+    corrected: '直した文',
     tips: '覚えておくとよいこと',
     earlier: (n: number) => `前の返事（${n}）`,
     finished: 'パラグラフができました。',

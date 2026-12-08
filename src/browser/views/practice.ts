@@ -5,10 +5,12 @@ import {
   needsStock,
   nextPractice,
   type PracticeEntry,
+  type PracticePart,
   type PracticeTurn,
   partsOf,
 } from '../../shared/practice.js'
 import { routeHash } from '../../shared/route.js'
+import { type DiffPiece, diffWords } from '../../shared/word-diff.js'
 import {
   type PracticeState,
   readPractice,
@@ -68,14 +70,39 @@ function sentence(role: Role, label: string, en: string, ja = ''): HTMLElement {
   )
 }
 
-/** 書いた文と AI の返事（直した英文は、ここまでのパラグラフに出す）。 */
+/** 比べて変わった所に印を付けた英文。 */
+function marked(pieces: readonly DiffPiece[], tag: 'del' | 'ins'): (Node | string)[] {
+  return pieces.map((p) => (p.changed ? h(tag, {}, p.text) : p.text))
+}
+
+const PART_LABEL: Readonly<Record<PracticePart['role'], string>> = {
+  reason: 'Support',
+  example: 'Detail',
+  conclusion: 'Conclusion',
+}
+
+/** 書いた文と直した文の比較と、AI の返事。直した文が無ければ（ヒントだけのとき）書いた文だけを出す。 */
 function replyCard(turn: PracticeTurn): HTMLElement {
   const m = t().practice
+  const diff = diffWords(
+    turn.text,
+    turn.parts.map((p) => p.text),
+  )
+  const fixed = turn.parts.length > 0
   return h(
     'div',
     { class: 'pr-result' },
     h('h3', {}, m.wrote),
-    h('p', { class: 'pr-en', lang: 'en' }, turn.text),
+    h('p', { class: 'pr-en', lang: 'en' }, ...(fixed ? marked(diff.before, 'del') : [turn.text])),
+    fixed ? h('h3', {}, m.corrected) : null,
+    ...turn.parts.map((p, i) =>
+      h(
+        'p',
+        { class: 'pr-en', lang: 'en' },
+        h('span', { class: `pr-tag c-${ROLE_KEY[p.role]}` }, PART_LABEL[p.role]),
+        ...marked(diff.after[i] ?? [], 'ins'),
+      ),
+    ),
     h('p', { class: 'pr-comment', lang: 'ja' }, turn.comment),
     turn.tips.length === 0 ? null : h('h3', {}, m.tips),
     turn.tips.length === 0
@@ -201,12 +228,7 @@ export function renderPractice(app: HTMLElement, id: number | null): View {
         sentence('topic', 'Topic sentence', entry.topic, entry.ja),
         ...parts.map((p) => {
           if (p.role === 'reason') supports += 1
-          const label =
-            p.role === 'reason'
-              ? `Support ${supports}`
-              : p.role === 'example'
-                ? 'Detail'
-                : 'Conclusion'
+          const label = p.role === 'reason' ? `Support ${supports}` : PART_LABEL[p.role]
           return sentence(p.role, label, p.text)
         }),
       )
