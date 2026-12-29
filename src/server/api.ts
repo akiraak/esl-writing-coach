@@ -52,6 +52,8 @@ import {
 import type { ReviewEntry } from '../shared/review.js'
 import { parseTranslation, type Translation } from '../shared/translation.js'
 import { MAX_TITLE_LENGTH } from '../shared/types.js'
+import { handleHouseApi } from './house-api.js'
+import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
 
 /**
  * JSON の API（`/api/...`）。保存層（`src/paragraphs/store.ts`。SQLite）をそのまま呼ぶ。
@@ -94,58 +96,16 @@ import { MAX_TITLE_LENGTH } from '../shared/types.js'
  * | `POST /api/practice/:id/reply` `{ text, mode }` | 次の文として書いたものを保存して、AI の返事も保存する → `{ entry }`（空 400 `empty_text`・長すぎる 400 `bad_text`・もう書き終わった 409 `already_finished`・別の練習で書いてある・待つ間に書いたものが変わったら返事を残さず 409 `text_changed`） |
  * | `DELETE /api/practice/:id` | まだ書いていないお題を飛ばす（もう書いたものは 409 `already_written`） |
  *
+ * エッセイの街（`/api/houses`）は `house-api.ts`。
+ *
  * 無いパラグラフは 404 `not_found`。
  * AI のエラー: AI が使えない 503 `ai_not_configured` / 拒否 422 `ai_refusal` / API の失敗 502 `ai_error`。採点・日本語訳で下書きが空なら 400 `empty_draft`
  *
  * **本文はログに出さない**（パス・ステータスまで）。
  */
 
-/** 受け取る本文の上限（パラグラフ 1 つには十分）。 */
-export const MAX_BODY_BYTES = 1024 * 1024
-
 /** テーマの長さの上限（フォルダ名に使うのは先頭の英数字だけだが、極端な入力は断る）。 */
 export const MAX_THEME_LENGTH = 300
-
-export class HttpError extends Error {
-  readonly status: number
-  readonly code: string
-
-  constructor(status: number, code: string, message: string) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
-
-export function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const json = JSON.stringify(body)
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-  })
-  res.end(json)
-}
-
-async function readJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    const buffer = chunk as Buffer
-    size += buffer.length
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'too_large', '本文が大きすぎます')
-    chunks.push(buffer)
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    throw new HttpError(400, 'bad_json', 'JSON として読めません')
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function parseStage(raw: string): Doc {
   const stage = DOCS.find((s) => s === raw)
@@ -182,7 +142,7 @@ const DRAFT_QUESTIONS = /^\/api\/paragraphs\/([^/]+)\/draft\/questions$/
 const PRACTICE = /^\/api\/practice\/(\d{1,9})$/
 const PRACTICE_REPLY = /^\/api\/practice\/(\d{1,9})\/reply$/
 
-function requireAi(options: ApiOptions): Ai {
+export function requireAi(options: ApiOptions): Ai {
   const ai = options.ai ?? null
   if (ai === null) {
     throw new HttpError(503, 'ai_not_configured', 'AI の準備ができていません')
@@ -191,15 +151,6 @@ function requireAi(options: ApiOptions): Ai {
 }
 
 /** 長さの上限つきの文字列の項目（無ければ空文字）。 */
-function stringField(body: unknown, name: string, max: number): string {
-  const value = isRecord(body) ? body[name] : undefined
-  if (value === undefined || value === null) return ''
-  if (typeof value !== 'string' || value.length > max) {
-    throw new HttpError(400, `bad_${name}`, `${name} が不正です`)
-  }
-  return value
-}
-
 /** AI案を保存するパラグラフ（`id`。無ければ null = 保存しない）。形が違えば 400。 */
 function aiTarget(body: unknown): string | null {
   const id = stringField(body, 'id', 200)
@@ -632,6 +583,8 @@ export async function handleApi(
       sendJson(res, 200, readAiResults(store, decodeURIComponent(m[1] ?? '')))
       return
     }
+
+    if (await handleHouseApi(req, res, pathname, options)) return
 
     if (pathname === '/api/practice') {
       if (method !== 'GET' && method !== 'POST') {

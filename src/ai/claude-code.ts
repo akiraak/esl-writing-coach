@@ -20,11 +20,14 @@ type Env = Record<string, string | undefined>
 /** ログインに要るもの（ほかの `CLAUDE*` は effort などを上書きしうるので渡さない）。 */
 const KEEP = new Set(['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'])
 
-/** `claude` に渡す環境変数。`ANTHROPIC_API_KEY` があるとサブスクリプションではなく API キーが使われるので除く。 */
+/**
+ * `claude` に渡す環境変数。`ANTHROPIC_API_KEY` があるとサブスクリプションではなく API キーが使われるので除く。
+ * Dropbox と公開モードの値も、要らないので渡さない。
+ */
 export function claudeEnv(env: Env): Env {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([name]) => KEEP.has(name) || !/^(ANTHROPIC|CLAUDE|DROPBOX)/.test(name),
+      ([name]) => KEEP.has(name) || !/^(ANTHROPIC|CLAUDE|DROPBOX|CF_ACCESS|PUBLIC_HOST)/.test(name),
     ),
   )
 }

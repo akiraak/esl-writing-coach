@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>アイデア合体</title><style>
+:root{--bg:#f6f3ec;--card:#fffdf8;--ink:#2a2620;--soft:#6e675c;--faint:#a39b8e;--line:#e3ddd0;--line-soft:#eee9de;--brand:#2f6f62;--brand-soft:#e3efeb;
+--ts:#3b6ea5;--ts-bg:#e3ecf5;--rs:#4a8a55;--rs-bg:#e3f0e1;--ex:#b06a1f;--ex-bg:#f8ecda;--cs:#82589e;--cs-bg:#efe6f3;--in:#6b7280;--in-bg:#e9eaec;
+--sans:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI",sans-serif;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--sans);min-width:1200px;display:grid;grid-template-rows:50px minmax(0,1fr) 42px}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}
+p,h1,h2,h3,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+:focus-visible{outline:3px solid #e0a32e;outline-offset:2px}
+.top{display:flex;align-items:center;gap:1.4rem;padding:0 1.4rem;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:.55rem;font-weight:800;font-size:15px}
+.logo i{width:24px;height:24px;border-radius:7px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;background:var(--ink)}
+.logo b{border-radius:2px}.logo b:nth-child(1){background:#5b8fc7}.logo b:nth-child(2){background:#69ab74}.logo b:nth-child(3){background:#dd9444}.logo b:nth-child(4){background:#a47bc0}
+.top nav{margin-left:auto;display:flex;gap:1.3rem;font-size:13px;color:var(--soft)}.top nav b{color:var(--brand)}
+.mock{display:flex;align-items:center;gap:.5rem;padding:0 1.2rem;background:#1f1f22;color:#c9c9cf;font-size:12px}
+.mock button{padding:.2rem .7rem;border:1px solid #55555c;border-radius:5px;background:none;color:#fff;font-size:12px}
+.mock button[aria-pressed=true]{background:#fff;color:#1f1f22;border-color:#fff}
+.mock .fill{border-color:#e0a32e;color:#ffd58a}.mock .gap{width:1rem}.mock small{margin-left:auto;font-size:12px}
+main{min-height:0;overflow:auto;position:relative}
+.go{padding:.55rem 1.4rem;border:0;border-radius:9px;background:var(--brand);color:#fff;font-weight:700}
+.go:hover{background:#255a4f}.go[disabled]{opacity:.45;cursor:default}
+.ghost{padding:.5rem 1.1rem;border:1px solid var(--line);border-radius:9px;background:none}
+.tip{display:flex;gap:.6rem;align-items:baseline;font-size:14px}.tip b{flex:none;padding:0 .55rem;border-radius:5px;background:#f6d98f;color:#5a3f00;font-size:12px}
+textarea{width:100%;height:82px;resize:none;padding:.6rem .9rem;border:1px solid #cfc7b6;border-radius:10px;background:#fff;font:18px/1.55 var(--serif)}
+.acts{display:flex;align-items:center;gap:.8rem;margin-top:.6rem}.acts span{flex:1;color:var(--soft);font-size:12px}
+.en{font-family:var(--serif)}
+.reply{display:grid;grid-template-columns:6.6rem 1fr;gap:.35rem .8rem;align-items:baseline}
+.reply dt{color:var(--soft);font-size:12px}.reply dd{margin:0}.reply .en{font-size:18px;line-height:1.5}
+.reply del{background:#fbe3df;color:#a33a2a;border-radius:3px;text-decoration-thickness:1px}
+.reply ins{background:#d9eedd;color:#1f5c36;font-weight:600;text-decoration:none;border-radius:3px}
+mark{background:linear-gradient(transparent 62%,#ffd76a 62%);color:inherit}
+.dots i{display:inline-block;width:.5em;height:.5em;margin-right:.3em;border-radius:50%;background:currentColor;animation:dot 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}@keyframes dot{0%,60%,100%{opacity:.25}30%{opacity:1;transform:translateY(-.2em)}}
+.r-in{--c:var(--in);--b:var(--in-bg)}.r-ts{--c:var(--ts);--b:var(--ts-bg)}.r-rs{--c:var(--rs);--b:var(--rs-bg)}.r-ex{--c:var(--ex);--b:var(--ex-bg)}.r-cs{--c:var(--cs);--b:var(--cs-bg)}
+.role{display:inline-block;padding:0 .5rem;border-radius:5px;background:var(--b);color:var(--c);font-size:11.5px;font-weight:700;line-height:1.7;white-space:nowrap}
+.essay p{font:17px/1.75 var(--serif);margin-bottom:.8rem}.essay p span{background:var(--b);border-radius:4px;padding:.06em .15em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* カードゲームの案で共通の骨組み。色と場の形はゲームごと */
+.card{--w:124px;position:relative;display:grid;grid-template-rows:1fr auto auto;flex:none;width:var(--w);height:calc(var(--w)*1.36);padding:.5rem .55rem .6rem;border:0;border-radius:12px;background:var(--k);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.28),0 6px 14px rgba(0,0,0,.22);transition:transform .18s}
+.card::before{content:"";position:absolute;inset:5px;border:1.5px solid rgba(255,255,255,.45);border-radius:8px;pointer-events:none}
+.card .g{align-self:center;justify-self:center;font:700 calc(var(--w)*.27)/1.05 var(--serif);text-align:center}.card .g.long{font-size:calc(var(--w)*.185)}.card .g svg{display:block;width:calc(var(--w)*.46);fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.card b{font-size:13.5px;line-height:1.35;text-align:center}.card small{font-size:11.5px;line-height:1.35;text-align:center;text-wrap:balance}
+button.card:not([disabled]):hover{transform:translateY(-8px)}.card[aria-pressed=true]{transform:translateY(-10px);outline:4px solid #ffc83d}.card[disabled]{filter:saturate(.25);opacity:.55;cursor:default}
+.game{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) 222px;background:var(--bgc);color:var(--fg)}
+.bar{display:flex;align-items:center;gap:1.1rem;padding:.55rem 1.4rem;background:var(--barc)}
+.bar h1{font-size:18px;line-height:1.3;white-space:nowrap}.bar .topic{flex:1;font:15px/1.3 var(--serif)}
+.how{display:flex;gap:.4rem;font-size:13px}.how li{display:flex;align-items:center;gap:.4rem;padding:.22rem .8rem .22rem .3rem;border-radius:20px;background:rgba(255,255,255,.16)}
+.how b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.3);font-size:12px}.how .on{background:#ffd76a;color:#3d2c00;font-weight:700}.how .on b{background:#3d2c00;color:#ffd76a}
+.bar .go{padding:.38rem 1rem;background:#ffd76a;color:#3d2c00}
+.table{min-height:0;overflow:auto;display:grid;place-content:safe center;padding:.6rem 1.4rem}@media(min-height:860px) and (min-width:1400px){.fuse .table>*,.duel .table>*,.bingo .table>*{zoom:1.12}}
+.tray{position:relative;min-height:0;overflow:hidden;background:var(--trayc);color:var(--trayfg,#2a2620)}
+.pickrow{height:100%;display:flex;justify-content:center;align-items:center;gap:.8rem;padding:1.5rem 1.4rem 0}.pickrow .grp{display:flex;gap:.6rem}.pickrow .mid{padding:0 .5rem;font:700 34px var(--serif)}
+.tray .say{position:absolute;left:1.4rem;top:.45rem;font-size:14px;font-weight:700}
+.write{height:100%;display:grid;grid-template-columns:auto minmax(0,880px);justify-content:center;align-items:center;gap:1.4rem;padding:.5rem 1.5rem;background:#fbf6ea;color:var(--ink);overflow:auto}
+.write .pair{display:flex;gap:.4rem}.write h2{font:700 20px/1.3 var(--serif)}.write h2 small{margin-left:.6rem;font:13.5px var(--sans);color:var(--soft)}
+.write .on{margin:.1rem 0 .4rem;font:15px/1.4 var(--serif);color:#5b5140}.write .on b{margin-right:.5rem;font:12px var(--sans)}.write textarea{height:64px}.write .go{background:var(--btn,#2f6f62)}.fin .go{background:#ffd76a;color:#3d2c00}
+.won{display:inline-block;margin-bottom:.3rem;padding:0 .7rem;border-radius:5px;background:#ffd76a;color:#3d2c00;font-size:13px;font-weight:700}
+.sent{padding:.5rem .7rem;border-radius:10px;background:#fffdf8;color:var(--ink);font:15px/1.4 var(--serif);box-shadow:0 2px 0 rgba(0,0,0,.2),0 5px 12px rgba(0,0,0,.18)}
+.sent i{display:block;font:700 11.5px/1.5 var(--sans);color:var(--k)}
+.new{animation:put .45s cubic-bezier(.2,.8,.3,1.2)}@keyframes put{from{transform:translateY(70px) scale(1.15);opacity:0}}
+.fin{height:100%;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:1.8rem;align-items:start;padding:1.5rem 2rem;background:var(--bgc);color:var(--fg)}
+.paper{padding:1.4rem 1.8rem 1.6rem;border-radius:14px;background:#fffdf8;color:var(--ink);box-shadow:0 5px 18px rgba(0,0,0,.25)}.paper h1{margin-bottom:.5rem;font:700 23px/1.35 var(--serif)}
+.paper h3{margin:.8rem 0 .1rem;font-size:12px;color:var(--soft)}.paper p{font:17px/1.7 var(--serif)}.paper p span{padding:.06em .18em;border-radius:4px;background:var(--b);-webkit-box-decoration-break:clone;box-decoration-break:clone}.paper em{font-style:normal;font-weight:700;color:var(--c)}
+.fin aside h2{font-size:24px;line-height:1.4}.fin aside p{margin:.3rem 0 1.1rem}
+@media(max-width:1399px){.duel .table>*{zoom:.88}.evo .table>*{zoom:.86}}
+/* 合体: 2 色の言葉カードが 1 枚になる */
+.fuse{--bgc:#1f3d45;--fg:#fff;--barc:#17313a;--trayc:#cfe0dc;--btn:#1f5f6b}
+.fuse .lab{display:flex;align-items:center;justify-content:center;gap:1rem;font:700 38px var(--serif)}
+.fuse .slot{display:grid;place-items:center;width:112px;height:152px;border:2px dashed #7fa5ab;border-radius:12px;font:14px/1.4 var(--sans);color:#b8d0d3;text-align:center}
+.fuse .lab .card{--w:112px}.fuse .out{width:250px;height:152px;border:2px dashed #ffd76a;color:#ffd76a}
+.fuse .made{display:flex;flex-wrap:wrap;justify-content:center;gap:.8rem;margin-top:1rem;min-height:106px;max-width:1300px}
+.fused{position:relative;width:262px;min-height:104px;padding:.95rem .8rem .5rem;border:0;border-radius:11px;background:#fffdf8;color:var(--ink);font:15px/1.38 var(--serif);text-align:left;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.25)}
+.fused::before{content:"";position:absolute;inset:0 0 auto 0;height:9px;background:linear-gradient(90deg,var(--a) 50%,var(--z) 50%)}
+.fused i{display:block;font:700 11.5px/1.5 var(--sans);color:#4c4a45}.fused.big{width:440px;background:#fff3cf}
+button.fused:not([disabled]):hover{transform:translateY(-4px)}.fused[aria-pressed=true]{outline:4px solid #ffc83d}
+</style></head><body>
+<header class="top"><span class="logo"><i><b></b><b></b><b></b><b></b></i>ESL Writing</span><nav><span>一覧</span><b>練習</b><span>振り返り</span><span>学習ガイド</span></nav></header>
+<main id="main"></main>
+<div class="mock"><span>モックの操作</span><button data-s="home">はじめ</button><button data-s="play">途中</button><button data-s="end">できあがり</button><span class="gap"></span><button id="sample" class="fill">見本の文を入れる</button><small>自分で書いても進めます。返事は見本用に決めてあるもので、AI は呼びません</small></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const words=s=>(s.match(/[A-Za-z0-9][A-Za-z0-9',.-]*/g)||[]).length;
+function diff(a,b){const x=a.split(' '),y=b.split(' '),L=x.map(()=>[]).concat([[]]);for(let i=x.length;i>=0;i--){L[i]=L[i]||[];for(let j=y.length;j>=0;j--)L[i][j]=i===x.length||j===y.length?0:x[i]===y[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1])}
+ const o=[],n=[];let i=0,j=0;while(i<x.length||j<y.length){if(i<x.length&&j<y.length&&x[i]===y[j]){o.push([x[i++],0]);n.push([y[j++],0])}else if(j<y.length&&(i===x.length||L[i][j+1]>=L[i+1][j]))n.push([y[j++],1]);else o.push([x[i++],1])}return[o,n]}
+function markHit(text,hit){const at=hit?text.indexOf(hit):-1;return at<0?esc(text):esc(text.slice(0,at))+'<mark>'+esc(hit)+'</mark>'+esc(text.slice(at+hit.length))}
+function replyHtml(r){const[o,n]=diff(r.raw,r.text);const j=(l,t)=>l.map(([w,c])=>c?`<${t}>${esc(w)}</${t}>`:esc(w)).join(' ');
+ return `<dl class="reply"><dt>書いた文</dt><dd class="en">${j(o,'del')}</dd><dt>直した文</dt><dd class="en">${j(n,'ins')}</dd>${r.hit?`<dt>コツが効いた所</dt><dd><span class="en"><mark>${esc(r.hit)}</mark></span></dd>`:''}<dt>ひとこと</dt><dd>${r.say}</dd></dl>`}
+// --- カードゲームの共通の進み方: 選ぶ → 書く → 返事 → 選ぶ（返事は見本用に決めてあるもの。AI は呼ばない）
+const TOPIC={en:'Is cooking at home better than eating out?',ja:'自炊は外食より良いか'};
+const K={blue:'#2f619a',green:'#3b7a47',orange:'#ac611a',brown:'#94512f',gold:'#8a6a10',red:'#a8413a',purple:'#75498f',slate:'#56606e'};
+const card=(c,tag='div',attr='')=>`<${tag} class="card" style="--k:${K[c.k]}" ${attr}><span class="g ${/^\w{6,}$/.test(c.g)?'long':''}">${c.g}</span><b>${c.b}</b>${c.s?`<small>${c.s}</small>`:''}</${tag}>`;
+const sp=(c,l,t)=>`<span class="r-${c}">${l?`<em>${l}</em> ${esc(/^I\b/.test(t)?t:t[0].toLowerCase()+t.slice(1))}`:esc(t)}</span>`;
+let S,timer=0;
+const base=()=>({phase:'pick',end:false,n:0,r:null,raw:'',words:0,...G.init()});
+const bar=()=>{const on=S.phase==='pick'?0:S.phase==='reply'?2:1;return`<div class="bar"><h1>${G.name}</h1><span class="topic">${TOPIC.en}</span><ol class="how">${G.how.map((t,i)=>`<li class="${i===on?'on':''}"><b>${i+1}</b>${t}</li>`).join('')}</ol><button class="go" id="fin" ${G.ready()&&S.phase==='pick'?'':'disabled'}>できあがりへ</button></div>`};
+function writer(){const p=S.p;if(S.phase==='reply')return`<div class="write"><div class="pair">${p.cards}</div><div>${S.won?`<p class="won">${S.won}</p>`:''}${replyHtml({raw:S.r.raw,text:S.r.text,hit:'',say:S.r.say})}<div class="acts"><span></span><button class="go" id="next">次へ</button></div></div></div>`;
+ const w=S.phase==='wait';return`<div class="write"><div class="pair">${p.cards}</div><div><h2>${p.en}<small>${p.ja}</small></h2>${p.on?`<p class="on"><b>${p.on[0]}</b>${esc(p.on[1])}</p>`:''}<textarea id="text" aria-label="英語で書く" placeholder="${esc(p.st)}" ${w?'disabled':''}>${w?esc(S.raw):''}</textarea><div class="acts"><span>${w?'<span class="dots"><i></i><i></i><i></i></span>読んでいます':'1 文で大丈夫。分からない語は日本語のままで OK'}</span>${p.back&&!w?'<button class="ghost" id="back">選び直す</button>':''}<button class="go" id="send" ${w?'disabled':''}>${G.verb}</button></div></div></div>`}
+function draw(){const m=$('#main');if(S.end)m.innerHTML=`<section class="fin ${G.id}">${G.fin()}</section>`;else m.innerHTML=`<section class="game ${G.id}">${bar()}<div class="table">${G.board()}</div><div class="tray">${S.phase==='pick'?G.tray():writer()}</div></section>`;
+ const now=S.end?'end':S.n===0&&S.phase!=='reply'?'home':'play';document.querySelectorAll('.mock [data-s]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===now)));$('.table .new')?.scrollIntoView({block:'nearest'})}
+const focus=()=>{const t=$('#text');t&&t.focus()};
+function check(){const p=G.prompt();if(p){S.p=p;S.phase='write'}}
+function place(raw){const s=S.p.sample,same=s&&raw===s[0];S.r={raw,text:same?s[1]:raw,say:same?s[2]:'（モックなので、見本と違う文はそのまま使います。本物ではここで AI が直して、ひとこと返します）'};S.won='';S.words+=words(S.r.text);S.n++;G.commit(S.r.text);S.phase='reply'}
+function send(){const t=$('#text');if(!t)return;const raw=t.value.trim();if(!raw){t.focus();return}S.raw=raw;S.phase='wait';draw();clearTimeout(timer);timer=setTimeout(()=>{place(raw);draw();$('#next')?.focus()},600)}
+function next(){S.phase='pick';G.next?.();if(G.over?.()){S.end=true;return}check()}
+function pickAuto(){if(S.phase==='write')return true;if(!G.auto())return false;check();return S.phase==='write'}
+function step(){if(!pickAuto())return false;place(S.p.sample?S.p.sample[0]:'I like it.');return true}
+function sample(){if(S.end||S.phase==='wait')return;if(S.phase==='reply'){next();if(S.end){draw();return}}if(!pickAuto()){S.end=true;draw();return}draw();const t=$('#text');if(S.p.sample)t.value=S.p.sample[0];else t.placeholder='この組み合わせの見本は無いので、自由に書いてみてください';focus()}
+function reset(){clearTimeout(timer);S=base();check()}
+function run(n){for(let i=0;i<n;i++){if(!step())break;next();if(S.end)break}}
+function go(x){reset();if(x==='play')run(3);if(x==='end'){run(20);S.end=true}draw();focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.s)go(b.dataset.s);else if(b.dataset.act){G.act(...b.dataset.act.split(':'));check();draw();focus()}
+ else if(b.id==='sample')sample();else if(b.id==='send')send();else if(b.id==='next'){next();draw();focus()}else if(b.id==='back'){G.clear();S.phase='pick';draw()}else if(b.id==='fin'){S.end=true;draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.id==='text')send()});
+// 画面を撮るため: #p3 = 3 文書いた後の選ぶ所、#w3 = 書く所、#r3 = 返事
+function boot(){reset();const m=/^#(p|w|r|end)(\d*)$/.exec(location.hash);if(m){if(m[1]==='end')return go('end');run(+m[2]);if(m[1]==='w')pickAuto();if(m[1]==='r')step()}draw()}
+const I={coin:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M20 12c-1-2-7-2.500-8 .5s8 3 8 6.500-7 3-8.500.5M16 7.500v17"/></svg>',heart:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 27C6 20 3 15 4 10.500 5.500 5 13 4.500 16 10.500 19 4.500 26.500 5 28 10.500 29 15 26 20 16 27z"/></svg>',clock:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="M16 9v7l5 3"/></svg>',fam:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="10" cy="10" r="4"/><circle cx="22" cy="10" r="4"/><circle cx="16" cy="19" r="3"/><path d="M3 26c0-7 3-9 7-9M29 26c0-7-3-9-7-9M11 28c0-4 2-6 5-6s5 2 5 6"/></svg>',pot:'<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 14h20v8a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5zM2.500 17H6M26 17h3.500M12 10c-2-2 2-3 0-5.500M19 10c-2-2 2-3 0-5.500"/></svg>',man:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="10" r="6"/><path d="M4 28c0-8 5-10 12-10s12 2 12 10M12.500 12c1.500-1.500 5.500-1.500 7 0"/></svg>',cal:'<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="7" width="24" height="21" rx="3"/><path d="M4 13h24M10 4v5M22 4v5M12 21l3 3 6-6"/></svg>'};
+const RW={money:[I.coin,'お金','blue'],health:[I.heart,'健康','green'],time:[I.clock,'時間','purple'],family:[I.fam,'家族','red']};
+const SW={curry:[I.pot,'カレー','orange'],father:[I.man,'父','brown'],min15:['15','15 分','gold'],weekend:[I.cal,'週末','slate']};
+const NAME={money:'money',health:'health',time:'time',family:'family',curry:'curry',father:'my father',min15:'15 minutes',weekend:'weekend'};
+const FS={'money+curry':['I save money because I can eat one curry for three day.','I save money because I can eat one curry for three days.','お金とカレーがつながって、理由と例が 1 文に入りました。'],
+'health+father':['My father became more healthy after he stopped eating out.','My father became healthier after he stopped eating out.','健康の話が、お父さんの話になって具体的です。more healthy は healthier に。'],
+'time+min15':['I do not need much time because many dish take 15 minutes.','I do not need much time because many dishes take 15 minutes.','15 分という数字で、時間の話が強くなりました。'],
+'family+weekend':['My family cook together every weekend.','My family cooks together every weekend.','思いがけない組み合わせから、新しい理由が出ました。']};
+const w=(id,on)=>{const[g,b,k]=RW[id]||SW[id];return{g,b:NAME[id],s:b,k}};
+const col=id=>K[(RW[id]||SW[id])[2]];
+const G={id:'fuse',name:'アイデア合体',verb:'合体！',how:['2 枚選ぶ','両方を使って 1 文','1 枚に合体'],
+ init:()=>({a:null,z:null,made:[],two:[],thesis:null}),
+ ready:()=>!!S.thesis,over:()=>!!S.thesis,
+ clear(){S.a=S.z=null;S.two=[]},
+ act(t,v){if(t==='a')S.a=S.a===v?null:v;if(t==='z')S.z=S.z===v?null:v;if(t==='m'){const i=S.two.indexOf(+v);i<0?S.two.push(+v):S.two.splice(i,1)}if(t!=='m')S.two=[];else S.a=S.z=null},
+ prompt(){if(S.two.length===2){const[x,y]=S.two.map(i=>S.made[i]);return{cards:card(w(x.a),'div')+card(w(y.a),'div'),en:'Combine these two ideas into one opinion.',ja:'2 つのアイデアをまとめて、意見の文（thesis）にする',on:['まとめるもの',`${NAME[x.a]} + ${NAME[y.a]}`],st:'Cooking at home is better because … and …',back:true,big:true,sample:['money,health','health,money'].includes([x.a,y.a].join())?['Cooking at home is better because it save money and make us healthier.','Cooking at home is better because it saves money and makes us healthier.','2 つの理由が 1 文に入って、エッセイの柱ができました。']:null}}
+  if(S.a&&S.z)return{cards:card(w(S.a))+card(w(S.z)),en:`Use “${NAME[S.a]}” and “${NAME[S.z]}” in one sentence.`,ja:'2 つの言葉をつないで、自炊の良さを言う',st:'I … because … / My … after …',back:true,sample:FS[S.a+'+'+S.z]};return null},
+ commit(t){if(S.p.big){S.thesis={t,two:[...S.two]};S.won='大合体！ エッセイの柱ができた';return}S.made.push({a:S.a,z:S.z,t});S.won=S.made.length>1?'合体成功。場の 2 枚を選ぶと「大合体」できます':'合体成功'},
+ next(){this.clear()},
+ auto(){this.clear();for(const k of['money+curry','health+father','time+min15']){const[a,z]=k.split('+');if(!S.made.some(m=>m.a===a&&m.z===z)){S.a=a;S.z=z;return true}}const i=S.made.findIndex(m=>m.a==='money'),j=S.made.findIndex(m=>m.a==='health');S.two=[i,j];return true},
+ board(){const r=S.phase==='reply',s=(id,t)=>id?card(w(id)):`<div class="slot">${t}</div>`;const big=S.p?.big&&S.phase!=='pick';const last=S.made.at(-1);
+  const made=(m,i,extra='')=>`<button class="fused ${extra}" style="--a:${col(m.a)};--z:${col(m.z)}" data-act="m:${i}" aria-pressed="${S.two.includes(i)}" ${S.phase==='pick'?'':'disabled'}><i>${NAME[m.a]} × ${NAME[m.z]}</i>${esc(m.t)}</button>`;
+  const lab=big?`<div class="lab">${S.two.map(i=>made(S.made[i],i)).join('<span>×</span>')}</div>${r?`<div class="made"><div class="fused big new" style="--a:${col(S.made[S.two[0]].a)};--z:${col(S.made[S.two[1]].a)}"><i>thesis</i>${esc(S.thesis.t)}</div></div>`:''}`
+  :`<div class="lab">${s(S.a,'理由の<br>言葉')}<span>×</span>${s(S.z,'場面の<br>言葉')}<span>＝</span>${r?made(last,S.made.length-1,'new'):'<div class="slot out">新しいアイデア</div>'}</div>`;
+  return lab+(big?'':`<div class="made">${S.made.map((m,i)=>r&&i===S.made.length-1?'':made(m,i)).join('')}</div>`)},
+ tray(){return`<p class="say">左から 1 枚、右から 1 枚。${S.made.length>1?'または、場の 2 枚を選んで大合体':'意外な組み合わせほど面白い文になる'}</p><div class="pickrow"><div class="grp">${Object.keys(RW).map(k=>card(w(k),'button',`data-act="a:${k}" aria-pressed="${S.a===k}"`)).join('')}</div><span class="mid">×</span><div class="grp">${Object.keys(SW).map(k=>card(w(k),'button',`data-act="z:${k}" aria-pressed="${S.z===k}"`)).join('')}</div></div>`},
+ fin(){const t=S.thesis,ms=t?t.two.map(i=>S.made[i]):S.made;return`<div class="paper"><h1>${TOPIC.en}</h1><h3>Introduction（thesis）</h3><p>${t?sp('ts','',t.t):''}</p>${ms.map((m,i)=>`<h3>Body ${i+1} の種（${NAME[m.a]} × ${NAME[m.z]}）</h3><p>${sp('rs','',m.t)}</p>`).join('')}</div><aside><h2>エッセイの骨組みができた！</h2><p>${S.n} 文、${S.words} 語。使わなかったアイデアは ${Math.max(0,S.made.length-ms.length)} 枚。次のお題まで取っておけます。</p><button class="go" data-s="home">もう一度遊ぶ</button></aside>`}};
+boot()
+</script></body></html>

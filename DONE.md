@@ -53,3 +53,4 @@
 - 2026-12-08 練習: 2 つ目のパラグラフの topic sentence（パラグラフ 1 とつなげて、パラグラフ 2 で言うことを示す 1 文を書く。お題は 2 つのパラグラフの組で別に溜める。本物の AI と画面で確かめた。[plan](docs/plans/archive/second-topic-sentence-practice.md)）
 - 2026-12-08 AI の生成中をアニメーションで示す（3 つの点が順に光る。練習と編集画面の AI 全部。[plan](docs/plans/archive/ai-working-animation.md)）
 - 2026-12-08 練習の入口を一覧の画面にする（ヘッダの「練習」= `#/practice`。上で種類を選び、説明を読んで始める。下に練習したもの。[plan](docs/plans/archive/practice-home.md)）
+- 2026-12-29 「エッセイの街」を作る（ヘッダの「街」。住人の質問に英語 1 文ずつ答えると家が建ち、1 軒で序論・本論・結論のあるエッセイが 1 本できる。大きさ 3 つ・住人 8 人・家具 24 種。読み手に伝わったことと先生の直しを分けて返す。DB の版 9 の `houses`。[plan](docs/plans/archive/essay-town.md)）

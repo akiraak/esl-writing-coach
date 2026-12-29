@@ -53,6 +53,7 @@ describe('DB の版', () => {
         DROP TABLE practice_questions;
         DROP TABLE writing_prompts;
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '1' WHERE key = 'schema_version';
         INSERT INTO paragraphs (id, created_on, created_at) VALUES ('2026-11-11-old', '2026-11-11', '2026-11-11T00:00:00.000Z');
       `)
@@ -87,6 +88,7 @@ describe('DB の版', () => {
         DROP TABLE practice_questions;
         DROP TABLE writing_prompts;
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '2' WHERE key = 'schema_version';
       `)
       v2.close()
@@ -114,6 +116,7 @@ describe('DB の版', () => {
         DROP TABLE practice_questions;
         DROP TABLE writing_prompts;
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '3' WHERE key = 'schema_version';
       `)
       v3.close()
@@ -141,6 +144,7 @@ describe('DB の版', () => {
         DROP TABLE practice_questions;
         DROP TABLE writing_prompts;
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '4' WHERE key = 'schema_version';
       `)
       v4.close()
@@ -389,6 +393,7 @@ describe('採点と AI案', () => {
       v5.exec(`
         DROP TABLE writing_prompts;
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '5' WHERE key = 'schema_version';
         INSERT INTO practice_questions (kind, json, created_at, answer) VALUES ('topic', '{}', 'x', 'Mine.');
       `)
@@ -410,6 +415,7 @@ describe('採点と AI案', () => {
       const v7 = openDatabase(file)
       v7.exec(`
         ALTER TABLE practice_topics DROP COLUMN mode;
+        DROP TABLE houses;
         UPDATE meta SET value = '7' WHERE key = 'schema_version';
         INSERT INTO practice_topics (json, created_at, text, written_at)
         VALUES ('{"topic":"T.","ja":"訳","task":"する。"}', 'x', 'Mine.', 'y');
@@ -434,6 +440,7 @@ describe('採点と AI案', () => {
       const v6 = openDatabase(file)
       v6.exec(`
         DROP TABLE practice_topics;
+        DROP TABLE houses;
         UPDATE meta SET value = '6' WHERE key = 'schema_version';
         INSERT INTO writing_prompts (json, created_at, text) VALUES ('{}', 'x', 'Mine.');
       `)

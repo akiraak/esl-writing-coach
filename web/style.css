@@ -764,3 +764,167 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
   0%, 60%, 100% { opacity: .25; }
   30% { opacity: 1; }
 }
+
+/* --- エッセイの街（docs/plans/archive/essay-town.md。色は「ジオラマの街」で、ほかの画面とは分ける） ---- */
+.tw {
+  --tw-ink: #26323a; --tw-soft: #5a6870; --tw-paper: #fffdf5; --tw-green: #22665f; --tw-desk: #ffd977;
+  --tw-font: "Trebuchet MS", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", sans-serif;
+  --tw-shadow: 0 5px 0 rgba(38, 50, 58, .16);
+  flex: 1; overflow: auto; background: var(--tw-desk); color: var(--tw-ink); line-height: 1.5;
+}
+.tw h1, .tw h2, .tw h3, .tw p, .tw ul, .tw ol, .tw dl, .tw dd { margin: 0; padding: 0; }
+.tw ul, .tw ol { list-style: none; }
+.tw svg { display: block; width: 100%; font-family: var(--tw-font); }
+.tw svg text { font-weight: 700; }
+.tw .boot { padding: 2rem; }
+.tw .error { font-weight: 600; }
+.tw .error:empty { display: none; }
+.tw-ts { --c: #3a6ea8; --c-bg: #dbe7f4; } .tw-rs { --c: #3f8a5f; --c-bg: #d8efdf; }
+.tw-ex { --c: #b85c17; --c-bg: #fbe3c8; } .tw-cs { --c: #75498f; --c-bg: #eadcf3; }
+.tw-none { --c: #5a6870; --c-bg: #e4e6e4; } .tw-intro { --c: #22665f; }
+.tw-go {
+  display: inline-block; padding: .7rem 1.2rem; border: 0; border-radius: 14px; background: #c9452d; color: #fff;
+  box-shadow: 0 4px 0 #8f2d1b; font: 700 14px/1.1 var(--tw-font); text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.tw-go:hover { background: #b93d27; }
+.tw-go:active { transform: translateY(2px); box-shadow: 0 2px 0 #8f2d1b; }
+.tw-go:disabled { background: #a9a493; box-shadow: 0 4px 0 #857f6d; cursor: default; }
+.tw-link { padding: .3rem; border: 0; background: none; color: var(--tw-ink); font: 13px/1.4 var(--sans); text-decoration: underline; white-space: nowrap; cursor: pointer; }
+.tw :is(button, a, textarea, input, select):focus-visible { outline: 3px solid var(--tw-ink); outline-offset: 2px; }
+
+/* 街 */
+.tw-town { position: relative; background: #8fce7f; }
+.tw-town svg { max-height: 62vh; min-height: 330px; }
+.tw-town .lot { cursor: pointer; }
+.tw-town .lot:hover, .tw-town .lot:focus-visible { filter: brightness(1.08) drop-shadow(0 0 5px #fffdf5); outline: none; }
+.tw-title { position: absolute; left: 24px; top: 20px; padding: .6rem 1.1rem .7rem; border-radius: 16px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-title h1 { font: 700 26px/1.2 var(--tw-font); }
+.tw-title p { font-weight: 700; }
+.tw-desk { padding: 18px 24px 26px; background: var(--tw-desk); }
+.tw-visitors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tw-visitors article { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-visitors article > div { display: flex; flex-direction: column; }
+.tw-visitors h2 { font-size: 16px; }
+.tw-visitors h2 small { margin-left: .6rem; color: var(--tw-soft); font-size: 13px; font-weight: 400; }
+.tw-face svg { width: 64px; height: 64px; border-radius: 50%; background: #ffd977; }
+.tw-q { margin-top: .3rem !important; font: 700 18px/1.35 var(--tw-font); }
+.tw-ja { color: var(--tw-soft); font-size: 13px; }
+.tw-actions { display: flex; align-items: center; gap: 1rem; margin-top: auto; padding-top: .8rem; }
+.tw-note { grid-column: 1 / -1; padding: 1.6rem; border-radius: 18px; background: var(--tw-paper); text-align: center; }
+.tw-own { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-own input { flex: 1; min-width: 240px; }
+.tw-own .error { flex-basis: 100%; }
+.tw-own input, .tw-own select { padding: .55rem .7rem; border: 1px solid #8b949a; border-radius: 9px; background: #fff; color: inherit; font: 14px/1.3 var(--sans); }
+
+/* 上の帯・大きさを選ぶ */
+.tw-bar { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 24px; background: var(--tw-green); color: #fff; }
+.tw-bar b { font: 700 18px/1.3 var(--tw-font); }
+.tw-bar > span { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tw-bar small { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.tw-bar em { padding: .25rem .8rem; border-radius: 14px; background: var(--tw-paper); color: var(--tw-ink); font-size: 13px; font-style: normal; font-weight: 700; white-space: nowrap; }
+.tw-bar-link { padding: .2rem; border: 0; background: none; color: #fff; font: 13px/1.4 var(--sans); text-decoration: underline; white-space: nowrap; cursor: pointer; }
+.tw-sizes { max-width: 1240px; margin: 0 auto; padding: 22px 24px 32px; }
+.tw-sizes h1 { font: 700 26px/1.3 var(--tw-font); }
+.tw-sizes > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 14px; }
+.tw-size { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-size > svg { height: clamp(130px, 24vh, 220px); background: #8fce7f; }
+.tw-size > div { position: relative; display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: 14px 18px 20px; }
+.tw-size i { position: absolute; right: 14px; top: -16px; padding: .3rem .9rem; border-radius: 14px; background: var(--tw-ink); color: #fff; font-size: 13px; font-style: normal; font-weight: 700; }
+.tw-size h2 { font-size: 20px; }
+.tw-count { color: var(--tw-green); font-size: 16px; font-weight: 700; }
+.tw-size ol { display: grid; gap: 4px; width: 100%; margin: 10px 0 auto; }
+.tw-size li { padding: .3rem .75rem; border-radius: 7px; background: var(--c); color: #fff; font-weight: 700; }
+.tw-size li small { margin-left: .8rem; font-size: 12.5px; font-weight: 400; }
+.tw-size .tw-go { margin-top: 12px; }
+.tw-size p:not(.tw-count) { margin-top: 10px; }
+
+/* 家と設計図 */
+.tw-scene { position: relative; height: clamp(320px, calc(100vh - 350px), 600px); overflow: hidden; background: #8fce7f; }
+.tw-scene > svg { width: auto; height: 100%; overflow: visible; }
+.tw-plan { position: absolute; right: 18px; top: 16px; bottom: 16px; width: 340px; overflow: auto; padding: 12px 14px; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-plan h2 { font-size: 15px; }
+.tw-plan li { display: flex; align-items: flex-start; margin-top: 5px; border-left: 4px solid var(--c); border-radius: 2px; }
+.tw-plan li > button { flex: 1; padding: 2px 6px 3px 9px; border: 0; background: none; color: inherit; font: 14px/1.3 var(--tw-font); text-align: left; cursor: pointer; }
+.tw-plan li > button:disabled { cursor: default; }
+.tw-plan small { display: block; color: var(--tw-soft); font: 700 12px/1.4 var(--sans); }
+.tw-plan small b { margin-left: .5rem; color: var(--c); }
+.tw-plan li > .tw-x { flex: none; padding: 2px 8px; color: var(--tw-soft); font-size: 16px; }
+.tw-d1 { margin-left: 15px; } .tw-d2 { margin-left: 30px; } .tw-d3 { margin-left: 44px; }
+.tw-plan .now { background: #ffefb8; }
+.tw-plan .hot { background: #e2f0ea; }
+.tw-scene .part.hot { filter: brightness(1.1) drop-shadow(0 0 4px #fffdf5); }
+.tw-scene .drop { animation: tw-drop .45s cubic-bezier(.3, 1.4, .6, 1) backwards; }
+.tw-scene .appear { animation: tw-appear .5s ease-out backwards; }
+.tw-scene .lit .glow { animation: tw-glow 1.4s ease-out backwards; }
+@keyframes tw-drop { from { transform: translateY(-90px); opacity: 0; } 60% { opacity: 1; } }
+@keyframes tw-appear { from { opacity: 0; } }
+@keyframes tw-glow { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tw-scene .drop, .tw-scene .appear, .tw-scene .lit .glow { animation: none; }
+}
+
+/* 下の欄 */
+.tw-build { display: grid; grid-template-columns: 270px 1fr; gap: 18px; align-items: center; min-height: 240px; }
+.tw-build.three { grid-template-columns: 270px auto minmax(300px, 1fr); }
+.tw-mind { display: flex; align-items: flex-end; gap: 4px; }
+.tw-person { flex: none; width: 66px; }
+.tw-cloud { flex: 1; padding: 11px 13px; border-radius: 16px 16px 16px 3px; background: var(--tw-paper); box-shadow: var(--tw-shadow); font-size: 13px; line-height: 1.4; }
+.tw-cloud h3 { font-size: 13px; }
+.tw-cloud p { margin: 4px -6px 0; padding: 0 6px; }
+.tw-cloud .now { padding: 2px 6px; border-radius: 6px; background: #ffe08a; font-weight: 700; }
+.tw-cloud .tw-big { margin: 0; font: 700 18px/1.35 var(--tw-font); }
+.tw-hand { display: flex; gap: 9px; }
+.tw-card {
+  display: flex; flex-direction: column; width: 124px; min-height: 164px; padding: 11px 10px; border: 0; border-radius: 16px;
+  background: var(--c); color: #fff; box-shadow: 0 6px 0 rgba(38, 50, 58, .3); font: 12.5px/1.35 var(--sans); text-align: left; cursor: pointer;
+}
+.tw-card small { font-size: 13px; font-weight: 700; }
+.tw-card b { margin: auto 0; padding: 6px 0; font: 700 15.5px/1.22 var(--tw-font); }
+.tw-card i { display: block; font-style: normal; font-weight: 700; }
+.tw-card:hover:not(:disabled) { transform: translateY(-4px); }
+.tw-card.up { transform: translateY(-9px); outline: 4px solid var(--tw-ink); }
+.tw-card.mine { padding: 8px 7px; border: 3px dashed var(--c); background: var(--tw-paper); color: var(--tw-ink); }
+.tw-card:disabled { cursor: default; }
+.tw-write h3 { font: 700 19px/1.35 var(--tw-font); }
+.tw-write p { font-size: 13px; }
+.tw-input {
+  display: block; width: 100%; margin: 7px 0 10px; padding: 11px 13px; border: 2px solid var(--tw-ink); border-radius: 9px;
+  background: #fff; color: inherit; font: 18px/1.4 var(--tw-font); resize: vertical;
+}
+.tw-input:read-only { background: #f3efe2; }
+.tw-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.tw-foot > span:first-child { flex: 1; font-size: 12.5px; }
+.tw-foot.start { justify-content: flex-start; margin-top: 16px; }
+.tw-steps { display: grid; gap: 7px; }
+.tw-steps li { padding: 9px 14px; border-radius: 12px; background: rgba(255, 253, 245, .55); }
+.tw-steps .on { background: var(--tw-paper); box-shadow: inset 0 0 0 3px var(--tw-ink); }
+.tw-steps .ok { background: #cfe9c4; }
+.tw-say { display: inline-block; padding: 9px 16px !important; border-radius: 14px; background: var(--tw-green); color: #fff; font: 700 18px/1.35 var(--tw-font); }
+.tw-say-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.tw-teach { margin-top: 10px; padding: 12px 16px; border-radius: 14px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-teach h3 { font-size: 14px; }
+.tw dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; margin-top: 6px; }
+.tw dt { color: var(--tw-soft); font-size: 13px; }
+.tw dd { font-size: 14px; }
+.tw dd[lang="en"] { font: 17px/1.4 var(--tw-font); }
+.tw del { background: #fbd5cc; color: #8f2d1b; }
+.tw ins { background: #c9ecd3; color: #17603a; font-weight: 700; text-decoration: none; }
+.tw-words { display: flex; flex-wrap: wrap; gap: 8px; }
+.tw-words span { padding: .15rem .7rem; border-radius: 10px; background: #ffefb8; }
+.tw-words b { font: 700 16px/1.4 var(--tw-font); }
+
+/* 言い返し・引っ越し */
+.tw-done { display: grid; grid-template-columns: minmax(420px, 560px) minmax(0, 760px); min-height: 100%; background: #8fce7f; }
+.tw-big-house { position: relative; align-self: center; }
+.tw-big-house .tw-say { position: absolute; left: 54%; bottom: 15%; background: var(--tw-paper); color: var(--tw-ink); white-space: nowrap; }
+.tw-sheet { align-self: center; margin: 22px 24px 22px 4px; padding: 22px 26px; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
+.tw-sheet h2 { font: 700 21px/1.35 var(--tw-font); }
+.tw-sheet h3 { margin-top: 18px; font-size: 15px; }
+.tw-sheet .tw-say { margin-top: 12px; }
+.tw-essay p { margin-top: 10px; font: 16px/1.65 var(--serif); }
+.tw-essay mark { padding: 1px 2px; background: var(--c-bg); color: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.tw-finished { display: flex; flex-direction: column; min-height: 100%; }
+.tw-finished .tw-done { flex: 1; min-height: 0; }
+.tw-notes { display: flex; gap: 24px; padding: 18px 24px 26px; background: var(--tw-desk); }
+.tw-notes h3 { flex: none; font-size: 15px; }
+.tw-notes p { flex: 1; }

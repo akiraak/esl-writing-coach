@@ -51,6 +51,7 @@ export function header(
     ...middle,
     h('span', { class: 'sp' }),
     ...right,
+    h('a', { class: 'btn', href: '#/town' }, t().header.town),
     h('a', { class: 'btn', href: '#/practice' }, t().header.practice),
     h('a', { class: 'btn', href: '#/review' }, t().header.review),
     end === 'guide'

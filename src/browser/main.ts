@@ -5,10 +5,12 @@ import { header } from './ui.js'
 import { STATIC_VIEW, type View } from './view.js'
 import { renderEdit } from './views/edit.js'
 import { renderGuide } from './views/guide.js'
+import { renderHouse } from './views/house.js'
 import { renderList } from './views/list.js'
 import { renderPractice } from './views/practice.js'
 import { renderPracticeHome } from './views/practice-home.js'
 import { renderReview } from './views/review.js'
+import { renderTown } from './views/town.js'
 
 /**
  * 画面の入口。URL のハッシュで一覧・編集・学習ガイドを切り替える（`src/shared/route.ts`）。
@@ -70,6 +72,12 @@ function render(rebuild = false): void {
       break
     case 'practice-entry':
       current = renderPractice(app, route.id)
+      break
+    case 'town':
+      current = renderTown(app)
+      break
+    case 'house':
+      current = renderHouse(app, route.id)
       break
     case 'not-found':
       current = renderNotFound(route.hash)

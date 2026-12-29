@@ -11,6 +11,7 @@ import {
   type StageContent,
 } from '../shared/types.js'
 import { transaction } from './database.js'
+import { createHouseStore, type HouseStore } from './house-store.js'
 import { dateOfParagraphId, isParagraphId, paragraphIdCandidate } from './naming.js'
 import { createPracticeStore, type PracticeStore } from './practice-store.js'
 
@@ -60,7 +61,7 @@ export class StageConflictError extends Error {
   }
 }
 
-export interface ParagraphStore extends PracticeStore {
+export interface ParagraphStore extends PracticeStore, HouseStore {
   /** 新しく保存した順（同じなら id の降順）。テーマは課題の本文から読む。 */
   listParagraphs(): ParagraphListItem[]
   readStage(id: string, stage: Doc): StageContent
@@ -396,5 +397,6 @@ export function createParagraphStore(db: DatabaseSync, options: StoreOptions = {
     addDraftQuestion,
     clearDraftQuestions,
     ...createPracticeStore(db, now),
+    ...createHouseStore(db, now),
   }
 }

@@ -34,6 +34,8 @@ describe('claude に渡すもの', () => {
         CLAUDE_CODE_OAUTH_TOKEN: 't',
         CLAUDE_CONFIG_DIR: '/c',
         DROPBOX_APP_SECRET: 'x',
+        CF_ACCESS_AUD: 'x',
+        PUBLIC_HOST: 'x',
       }),
       { PATH: '/bin', HOME: '/h', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CONFIG_DIR: '/c' },
     )

@@ -9,6 +9,9 @@
  * - **Origin** が付いていれば、同じ名前・ポートのときだけ受ける
  * - 書き込み（GET / HEAD 以外）は **`X-ESL-Request: 1` と `Content-Type: application/json`** を必須にする。
  *   別のオリジンのページは事前確認（CORS preflight）なしにこのヘッダを付けられず、こちらは CORS を許さないので送れない
+ *
+ * 公開モード（`docs/plans/publish-g3plus.md`）では、公開の名前（`https://<名前>`）も受ける。そのときは Cloudflare Access の
+ * JWT が必須（`needsLogin`）。免除するのは、ループバックからローカルの名前で来たものだけ。
  */
 
 /**
@@ -42,14 +45,22 @@ export interface GuardRejection {
 }
 
 /** 通してよければ null、断るなら理由。 */
-export function checkRequest(input: GuardInput, port: number): GuardRejection | null {
+export function checkRequest(
+  input: GuardInput,
+  port: number,
+  publicHost: string | null = null,
+): GuardRejection | null {
+  const host = input.host?.toLowerCase()
   const hosts = allowedHosts(port)
-  if (input.host === undefined || !hosts.has(input.host.toLowerCase())) {
+  const isPublic = publicHost !== null && host === publicHost
+  if (host === undefined || !(isPublic || hosts.has(host))) {
     return { status: 403, error: 'Host が許可されていません' }
   }
   if (input.origin !== undefined) {
-    const m = /^http:\/\/([^/]+)$/.exec(input.origin.toLowerCase())
-    if (m === null || !hosts.has(m[1] ?? '')) {
+    const origin = input.origin.toLowerCase()
+    const m = /^http:\/\/([^/]+)$/.exec(origin)
+    const same = isPublic ? origin === `https://${publicHost}` : hosts.has(m?.[1] ?? '')
+    if (!same) {
       return { status: 403, error: 'Origin が許可されていません' }
     }
   }
@@ -60,6 +71,18 @@ export function checkRequest(input: GuardInput, port: number): GuardRejection | 
     }
   }
   return null
+}
+
+const LOOPBACK_ADDRESS = /^(::ffff:)?127\.|^::1$/
+
+/** ログイン（JWT）が要るか。接続元がループバックで、Host もローカルの名前のときだけ要らない。 */
+export function needsLogin(
+  host: string | undefined,
+  remoteAddress: string | undefined,
+  port: number,
+): boolean {
+  const local = allowedHosts(port).has(host?.toLowerCase() ?? '')
+  return !(local && LOOPBACK_ADDRESS.test(remoteAddress ?? ''))
 }
 
 /** 画面の応答に付ける CSP。スクリプト・スタイルは自分のオリジンのファイルだけ（インラインは使わない）。 */

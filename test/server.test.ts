@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile } from 'node:fs/promises'
-import type { Server } from 'node:http'
+import type { IncomingMessage, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -52,6 +52,9 @@ const fakeAi = (methods: Partial<Ai>): Ai => ({
   createPractice: () => Promise.reject(new Error('createPractice は呼ばれないはず')),
   createPairs: () => Promise.reject(new Error('createPairs は呼ばれないはず')),
   replyPractice: () => Promise.reject(new Error('replyPractice は呼ばれないはず')),
+  createHouseTopics: () => Promise.reject(new Error('createHouseTopics は呼ばれないはず')),
+  replyHouse: () => Promise.reject(new Error('replyHouse は呼ばれないはず')),
+  retellHouse: () => Promise.reject(new Error('retellHouse は呼ばれないはず')),
   ...methods,
 })
 
@@ -905,9 +908,21 @@ describe('練習', () => {
         return topics(2)
       },
     })
+    // 2 つとも本文まで届いてから終わらせる（時間で待つと、遅い環境で 2 つ目が後から来る）
+    const received = new Promise<void>((resolve) => {
+      let count = 0
+      const onRequest = (req: IncomingMessage) => {
+        req.once('end', () => {
+          count += 1
+          if (count < 2) return
+          server.off('request', onRequest)
+          setImmediate(resolve)
+        })
+      }
+      server.on('request', onRequest)
+    })
     const both = Promise.all([stock(), stock()])
-    // 2 つとも届いてから終わらせる
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await received
     finish()
     for (const res of await both) {
       assert.equal(((await res.json()) as { entries: unknown[] }).entries.length, 2)

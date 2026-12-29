@@ -6,6 +6,7 @@ import {
   DEFAULT_PORT,
   loadAiConfig,
   loadDropboxConfig,
+  loadPublicConfig,
   parsePort,
 } from '../src/config.js'
 
@@ -71,5 +72,36 @@ describe('loadAiConfig', () => {
     assert.equal(loadAiConfig({ ESL_AI: 'api' }), null)
     assert.equal(loadAiConfig({ ESL_AI: 'api', ANTHROPIC_API_KEY: '  ' }), null)
     assert.throws(() => loadAiConfig({ ESL_AI: 'gpt' }), ConfigError)
+  })
+})
+
+describe('loadPublicConfig（公開モード）', () => {
+  const env = {
+    PUBLIC_HOST: 'App.example.com',
+    CF_ACCESS_TEAM: 'team',
+    CF_ACCESS_AUD: 'aud',
+    CF_ACCESS_EMAIL: 'a@example.com, b@example.com',
+  }
+
+  it('4 つとも無ければローカルだけ、全部あれば公開モード', () => {
+    assert.equal(loadPublicConfig({}), null)
+    assert.deepEqual(loadPublicConfig(env), {
+      host: 'app.example.com',
+      access: { team: 'team', aud: 'aud', emails: ['a@example.com', 'b@example.com'] },
+    })
+  })
+
+  it('一部だけなら起動しない（認証の抜けたまま公開しない）', () => {
+    for (const name of Object.keys(env)) {
+      assert.throws(() => loadPublicConfig({ ...env, [name]: '' }), ConfigError, name)
+    }
+    assert.throws(() => loadPublicConfig({ PUBLIC_HOST: 'app.example.com' }), ConfigError)
+  })
+
+  it('名前に https:// やポートが付いていれば断る。メールアドレスが , だけでも断る', () => {
+    for (const host of ['https://app.example.com', 'app.example.com:443', 'localhost']) {
+      assert.throws(() => loadPublicConfig({ ...env, PUBLIC_HOST: host }), ConfigError, host)
+    }
+    assert.throws(() => loadPublicConfig({ ...env, CF_ACCESS_EMAIL: ' , ' }), ConfigError)
   })
 })

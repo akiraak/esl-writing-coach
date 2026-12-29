@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { checkRequest, type GuardInput } from '../src/server/guard.js'
+import { checkRequest, type GuardInput, needsLogin } from '../src/server/guard.js'
 
 const PORT = 3016
 
@@ -61,6 +61,46 @@ describe('checkRequest', () => {
         checkRequest(input({ method, ...ok, contentType: 'text/plain' }), PORT)?.status,
         403,
       )
+    }
+  })
+})
+
+describe('公開モード', () => {
+  const HOST = 'app.example.com'
+  const write = {
+    method: 'POST',
+    host: HOST,
+    contentType: 'application/json',
+    requestHeader: '1',
+  }
+
+  it('公開の名前を受けるのは、公開モードのときだけ', () => {
+    assert.equal(checkRequest(input({ host: HOST }), PORT, HOST), null)
+    assert.equal(checkRequest(input({ host: HOST }), PORT)?.status, 403)
+    assert.equal(checkRequest(input({ host: 'other.example.com' }), PORT, HOST)?.status, 403)
+  })
+
+  it('公開の名前では https の同じ名前の Origin だけ', () => {
+    const check = (origin: string) => checkRequest(input({ ...write, origin }), PORT, HOST)
+    assert.equal(check(`https://${HOST}`), null)
+    for (const origin of [
+      `http://${HOST}`,
+      `https://${HOST}.evil.example`,
+      `http://localhost:${PORT}`,
+      'null',
+    ]) {
+      assert.equal(check(origin)?.status, 403, origin)
+    }
+  })
+
+  it('ログインが要らないのは、ループバックからローカルの名前で来たときだけ', () => {
+    const local = `127.0.0.1:${PORT}`
+    for (const address of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+      assert.equal(needsLogin(local, address, PORT), false, address)
+      assert.equal(needsLogin(HOST, address, PORT), true, address)
+    }
+    for (const address of ['172.18.0.5', '::ffff:172.18.0.5', undefined]) {
+      assert.equal(needsLogin(local, address, PORT), true, String(address))
     }
   })
 })

@@ -1,4 +1,5 @@
 import type { Feedback } from '../shared/feedback.js'
+import type { House, HouseSize, HouseWriting, Resident } from '../shared/house.js'
 import type {
   AiKind,
   AiQuestion,
@@ -229,3 +230,47 @@ export async function sendPractice(
 export async function skipPractice(id: number): Promise<void> {
   await request<void>('DELETE', practicePath(id))
 }
+
+/** エッセイの街（`docs/plans/archive/essay-town.md`）。1 軒を変えるものは、どれも変わった後の家を返す。 */
+export interface TownState {
+  houses: House[]
+  /** サーバで AI を使えるか。 */
+  aiConfigured: boolean
+}
+
+const housePath = (id: number, action = '') => `/api/houses/${id}${action}`
+
+async function houseRequest(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<House> {
+  return (await request<{ house: House }>(method, path, body)).house
+}
+
+export const readTown = () => request<TownState>('GET', '/api/houses')
+
+/** 待っている住人が少なければ、お題をまとめて作る（作っている途中なら、それを待つ）。 */
+export const stockTown = () => request<TownState>('POST', '/api/houses', {})
+
+export const addOwnHouse = (topic: string, resident: Resident) =>
+  houseRequest('POST', '/api/houses', { topic, resident })
+
+export const skipHouse = (id: number) => request<void>('DELETE', housePath(id))
+
+export const resizeHouse = (id: number, size: HouseSize) =>
+  houseRequest('PUT', housePath(id, '/size'), { size })
+
+export const sendGuess = (id: number, target: number, text: string) =>
+  houseRequest('POST', housePath(id, '/guess'), { target, text })
+
+/** 1 文を書いて返事をもらう。`turns` は知っている記録の数。 */
+export const writeHouse = (id: number, writing: HouseWriting, turns: number) =>
+  houseRequest('POST', housePath(id, '/turns'), { ...writing, turns })
+
+export const removePart = (id: number, target: number) =>
+  houseRequest('DELETE', housePath(id, `/turns/${target}`))
+
+export const retellHouse = (id: number) => houseRequest('POST', housePath(id, '/finish'), {})
+
+export const moveIn = (id: number) => houseRequest('POST', housePath(id, '/move-in'), {})

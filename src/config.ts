@@ -1,9 +1,11 @@
 /**
  * 環境変数の読み込み。
  *
- * ローカル専用・認証なし（`CLAUDE.md`）なので、サーバは常に 127.0.0.1 だけで待ち受ける。
- * 公開用の設定（daily-note の Cloudflare Access など）は持たない。
+ * 起動の仕方は 2 つ（`docs/plans/publish-g3plus.md`）。公開用の 4 つの値が全部無ければ 127.0.0.1 だけで待ち受け（認証なし）、
+ * 全部あれば公開モード（Cloudflare Access の JWT が必須）。一部だけなら起動しない。
  */
+
+import type { AccessConfig } from './server/access-jwt.js'
 
 /** 設定が不正なときに投げる。呼び出し側はメッセージを出して終了する。 */
 export class ConfigError extends Error {
@@ -15,8 +17,11 @@ type Env = Record<string, string | undefined>
 /** project-manager の `projects.yaml` に書いてあるポート（daily-note の 3013 と重ならない）。 */
 export const DEFAULT_PORT = 3016
 
-/** 待ち受けるアドレス。認証を付けないので、ループバックの外には開かない。 */
+/** ローカルだけのときに待ち受けるアドレス。認証を付けないので、ループバックの外には開かない。 */
 export const BIND_HOST = '127.0.0.1'
+
+/** 公開モードで待ち受けるアドレス（cloudflared は別のコンテナなので、ループバックでは届かない）。 */
+export const PUBLIC_BIND_HOST = '0.0.0.0'
 
 /** Dropbox のバックアップ先（`CLAUDE.md` の「データ保存」。daily-note の日誌フォルダの隣）。 */
 export const DEFAULT_DROPBOX_ROOT = '/akira/Documents/esl-writing'
@@ -44,6 +49,44 @@ export function loadDbPath(env: Env, baseDir: string, defaultPath: string): stri
   const raw = read(env, 'ESL_DB_PATH')
   if (raw === undefined) return defaultPath
   return raw === ':memory:' || raw.startsWith('/') ? raw : `${baseDir.replace(/\/+$/, '')}/${raw}`
+}
+
+/** 公開モードの設定（公開の名前と、Cloudflare Access の検証に使う値）。 */
+export interface PublicSettings {
+  host: string
+  access: AccessConfig
+}
+
+/**
+ * 公開モードの設定。4 つとも無ければ null（ローカルだけ）。
+ * **一部だけなら `ConfigError`**（認証の抜けたまま公開しない）。
+ */
+export function loadPublicConfig(env: Env = process.env): PublicSettings | null {
+  const names = ['PUBLIC_HOST', 'CF_ACCESS_TEAM', 'CF_ACCESS_AUD', 'CF_ACCESS_EMAIL'] as const
+  const missing = names.filter((name) => read(env, name) === undefined)
+  if (missing.length === names.length) return null
+  if (missing.length > 0) {
+    throw new ConfigError(`公開モードの設定が足りません: ${missing.join(' / ')}`)
+  }
+  const host = (read(env, 'PUBLIC_HOST') as string).toLowerCase()
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) {
+    throw new ConfigError(
+      `PUBLIC_HOST は名前だけにしてください（https:// やポートは付けない）: ${host}`,
+    )
+  }
+  const emails = (read(env, 'CF_ACCESS_EMAIL') as string)
+    .split(',')
+    .map((email) => email.trim())
+    .filter((email) => email !== '')
+  if (emails.length === 0) throw new ConfigError('CF_ACCESS_EMAIL が空です')
+  return {
+    host,
+    access: {
+      team: read(env, 'CF_ACCESS_TEAM') as string,
+      aud: read(env, 'CF_ACCESS_AUD') as string,
+      emails,
+    },
+  }
 }
 
 export interface DropboxSettings {

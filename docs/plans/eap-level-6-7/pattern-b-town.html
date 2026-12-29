@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>案 B 町づくり</title><style>
+:root{--bg:#f6f3ec;--card:#fffdf8;--ink:#2a2620;--soft:#6e675c;--faint:#a39b8e;--line:#e3ddd0;--line-soft:#eee9de;--brand:#2f6f62;--brand-soft:#e3efeb;
+--ts:#3b6ea5;--ts-bg:#e3ecf5;--rs:#4a8a55;--rs-bg:#e3f0e1;--ex:#b06a1f;--ex-bg:#f8ecda;--cs:#82589e;--cs-bg:#efe6f3;--in:#6b7280;--in-bg:#e9eaec;
+--sans:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic UI",sans-serif;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.6 var(--sans);min-width:1200px;display:grid;grid-template-rows:50px minmax(0,1fr) 42px}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer}
+p,h1,h2,h3,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+:focus-visible{outline:3px solid #e0a32e;outline-offset:2px}
+.top{display:flex;align-items:center;gap:1.4rem;padding:0 1.4rem;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:.55rem;font-weight:800;font-size:15px}
+.logo i{width:24px;height:24px;border-radius:7px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;background:var(--ink)}
+.logo b{border-radius:2px}.logo b:nth-child(1){background:#5b8fc7}.logo b:nth-child(2){background:#69ab74}.logo b:nth-child(3){background:#dd9444}.logo b:nth-child(4){background:#a47bc0}
+.top nav{margin-left:auto;display:flex;gap:1.3rem;font-size:13px;color:var(--soft)}.top nav b{color:var(--brand)}
+.mock{display:flex;align-items:center;gap:.5rem;padding:0 1.2rem;background:#1f1f22;color:#c9c9cf;font-size:12px}
+.mock button{padding:.2rem .7rem;border:1px solid #55555c;border-radius:5px;background:none;color:#fff;font-size:12px}
+.mock button[aria-pressed=true]{background:#fff;color:#1f1f22;border-color:#fff}
+.mock .fill{border-color:#e0a32e;color:#ffd58a}.mock .gap{width:1rem}.mock small{margin-left:auto;font-size:12px}
+main{min-height:0;overflow:auto;position:relative}
+.go{padding:.55rem 1.4rem;border:0;border-radius:9px;background:var(--brand);color:#fff;font-weight:700}
+.go:hover{background:#255a4f}.go[disabled]{opacity:.45;cursor:default}
+.ghost{padding:.5rem 1.1rem;border:1px solid var(--line);border-radius:9px;background:none}
+.tip{display:flex;gap:.6rem;align-items:baseline;font-size:14px}.tip b{flex:none;padding:0 .55rem;border-radius:5px;background:#f6d98f;color:#5a3f00;font-size:12px}
+textarea{width:100%;height:82px;resize:none;padding:.6rem .9rem;border:1px solid #cfc7b6;border-radius:10px;background:#fff;font:18px/1.55 var(--serif)}
+.acts{display:flex;align-items:center;gap:.8rem;margin-top:.6rem}.acts span{flex:1;color:var(--soft);font-size:12px}
+.en{font-family:var(--serif)}
+.reply{display:grid;grid-template-columns:6.6rem 1fr;gap:.35rem .8rem;align-items:baseline}
+.reply dt{color:var(--soft);font-size:12px}.reply dd{margin:0}.reply .en{font-size:18px;line-height:1.5}
+.reply del{background:#fbe3df;color:#a33a2a;border-radius:3px;text-decoration-thickness:1px}
+.reply ins{background:#d9eedd;color:#1f5c36;font-weight:600;text-decoration:none;border-radius:3px}
+mark{background:linear-gradient(transparent 62%,#ffd76a 62%);color:inherit}
+.dots i{display:inline-block;width:.5em;height:.5em;margin-right:.3em;border-radius:50%;background:currentColor;animation:dot 1.1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}@keyframes dot{0%,60%,100%{opacity:.25}30%{opacity:1;transform:translateY(-.2em)}}
+.r-in{--c:var(--in);--b:var(--in-bg)}.r-ts{--c:var(--ts);--b:var(--ts-bg)}.r-rs{--c:var(--rs);--b:var(--rs-bg)}.r-ex{--c:var(--ex);--b:var(--ex-bg)}.r-cs{--c:var(--cs);--b:var(--cs-bg)}
+.role{display:inline-block;padding:0 .5rem;border-radius:5px;background:var(--b);color:var(--c);font-size:11.5px;font-weight:700;line-height:1.7;white-space:nowrap}
+.essay p{font:17px/1.75 var(--serif);margin-bottom:.8rem}.essay p span{background:var(--b);border-radius:4px;padding:.06em .15em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 案 B: 青焼きの設計図。1 文書くと部品が 1 つ本物になり、エッセイ 1 本で建物が 1 つ建つ */
+body{--blue:#24518a;--blue-d:#1a3d6b;--chalk:#cfe2f7}
+.play{height:100%;display:grid;grid-template-columns:minmax(0,54fr) minmax(480px,46fr)}
+.plan{position:relative;min-height:0;background-color:var(--blue);background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:28px 28px;color:#fff}
+.plan>svg{position:absolute;inset:0;width:100%;height:100%}
+.plan .cap{position:absolute;left:1.5rem;top:1.1rem;z-index:1}.plan .cap b{display:block;font:700 19px/1.35 var(--serif)}.plan .cap span{font-size:12.5px;color:var(--chalk)}
+.pulse{animation:pulse 1.5s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}
+.drop{animation:drop .55s cubic-bezier(.2,.8,.3,1.25)}@keyframes drop{from{transform:translateY(-46px);opacity:0}}
+.work{min-height:0;overflow:auto;padding:1.5rem 1.8rem 1.5rem;background:#fdfcf8}
+.work h2{margin:.25rem 0 0;font:700 24px/1.35 var(--serif)}.work .ja{margin-bottom:1rem;color:var(--soft)}
+.work .now{font-size:13px;font-weight:700;color:var(--blue)}
+.work .tip{margin-bottom:.7rem}
+.work .go{background:var(--blue)}.work .go:hover{background:var(--blue-d)}
+.ledger{margin-top:1.4rem;border-top:2px solid var(--blue)}
+.ledger li{display:grid;grid-template-columns:7.6rem 1fr;gap:.8rem;padding:.38rem 0;border-bottom:1px solid var(--line-soft);align-items:baseline}
+.ledger li>b{font-size:12.5px;font-weight:600}.ledger p{font:15px/1.45 var(--serif)}
+.ledger .blank{color:#857d70}.ledger .on{background:#e9f0f9;box-shadow:-8px 0 0 #e9f0f9,8px 0 0 #e9f0f9}
+.town{min-height:100%;display:grid;grid-template-rows:minmax(300px,1fr) auto;background:#bfe0ee}
+.sky{position:relative;overflow:hidden;min-height:0}.sky>svg{position:absolute;inset:0;width:100%;height:100%}
+.sky h1{position:absolute;left:2.4rem;top:1.6rem;font-size:28px;line-height:1.35;color:#173a5e}.sky h1 small{display:block;font-size:14px;font-weight:400}
+.sky .size{position:absolute;right:2.4rem;top:1.6rem;text-align:right;color:#173a5e}.sky .size b{display:block;font-size:30px;line-height:1.2}
+.lots{padding:1.3rem 2.4rem 1.7rem;background:#fdfcf8}.lots h2{margin-bottom:.7rem;font-size:15px}
+.lots div{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.lots button{padding:.9rem 1.1rem;border:2px dashed #7fa3cc;border-radius:12px;background:#eff5fc;text-align:left}
+.lots button:hover{background:#dfeaf8;border-style:solid}
+.lots b{display:block;font:700 17px/1.4 var(--serif)}.lots small{display:block;font-size:13px;color:#4d5f74}
+.done{min-height:100%;display:grid;grid-template-columns:minmax(0,54fr) minmax(480px,46fr)}
+.dusk{position:relative;overflow:hidden;background:linear-gradient(#2b3f6b,#c77f6a 62%,#f0b879 78%)}.dusk>svg{position:absolute;inset:0;width:100%;height:100%}
+.done .work h1{margin-bottom:.9rem;font:700 24px/1.35 var(--serif)}.done .msg{margin:.2rem 0 1.2rem;color:var(--soft)}
+</style></head><body>
+<header class="top"><span class="logo"><i><b></b><b></b><b></b><b></b></i>ESL Writing</span><nav><span>一覧</span><b>練習</b><span>振り返り</span><span>学習ガイド</span></nav></header>
+<main id="main"></main>
+<div class="mock"><span>モックの操作</span><button data-s="home">入口</button><button data-s="play">書く</button><button data-s="end">できあがり</button><span class="gap"></span><button id="sample" class="fill">見本の文を入れる</button><small>自分で書いても進めます。返事は見本用に決めてあるもので、AI は呼びません</small></div>
+<script>
+// モック用の共通の中身。エッセイの文・直した文・コツは 3 案とも同じ（見た目と遊び方だけを比べるため）
+const TOPIC={en:'Is cooking at home better than eating out?',ja:'自炊は外食より良いか'};
+const PARTS=['Introduction','Body 1','Body 2','Conclusion'];
+const STEPS=[
+ {p:0,c:'in',role:'Hook',ask:'Open with one scene that makes people want to read on.',ja:'続きを読みたくなる 1 文で始めよう',start:'Last week, I …',o:[
+  {k:'SCENE',raw:'Last week, I pay 25 dollars for one small lunch.',fix:'Last week, I paid 25 dollars for one small lunch.',hit:'25 dollars for one small lunch',say:'自分に起きた場面から始めたので、すぐ話に入れます。先週のことなので pay は paid に。'},
+  {k:'QUESTION',raw:'Do you know how much money do you spend on lunch?',fix:'Do you know how much money you spend on lunch?',hit:'Do you know',say:'読み手への問いかけで始められました。文の中の疑問は how much money you spend の順です。'}]},
+ {p:0,c:'in',role:'Background',ask:'What do many people do about this?',ja:'世の中ではどうなっているかを 1 文で',start:'Many people …',o:[
+  {k:'MANY',raw:'Many peoples eat out because they are busy.',fix:'Many people eat out because they are busy.',hit:'Many people',say:'自分の話から、みんなの話に広げられました。people はそのままで複数です。'}]},
+ {p:0,c:'ts',role:'Thesis',ask:'So what is your opinion? Name your two reasons, too.',ja:'自分の意見と、理由 2 つの予告を 1 文で',start:'However, … because …',o:[
+  {k:'PREVIEW',raw:'However, cooking at home is better because it save money and it is healthier.',fix:'However, cooking at home is better because it saves money and it is healthier.',hit:'it saves money and it is healthier',say:'理由を 2 つ予告したので、この後の 2 つのパラグラフの中身が決まりました。'}]},
+ {p:1,c:'rs',role:'Topic sentence',ask:'Tell me your first reason.',ja:'1 つ目の理由を、広く 1 文で',start:'First, …',o:[
+  {k:'ONE POINT',raw:'First, cooking at home save a lot of money.',fix:'First, cooking at home saves a lot of money.',hit:'saves a lot of money',say:'言うことがお金の話 1 つに絞れています。主語は cooking なので saves です。'}]},
+ {p:1,c:'ex',role:'Detail',ask:'Show me an example.',ja:'例を 1 つ挙げよう',start:'For example, …',o:[
+  {k:'NUMBER',raw:'For example, I can make curry for 10 dollars and eat it for three day.',fix:'For example, I can make curry for 10 dollars and eat it for three days.',hit:'10 dollars and eat it for three days',say:'10 ドルで 3 日分。数字が 2 つあるので、安さがすぐ分かります。'},
+  {k:'PERSON',raw:'For example, my sister cook every night and she save 200 dollars a month.',fix:'For example, my sister cooks every night, and she saves 200 dollars a month.',hit:'my sister',say:'身近な人が出てきたので、本当の話に聞こえます。主語が my sister なので cooks、saves です。'}]},
+ {p:1,c:'ex',role:'Detail',ask:'So what? What happens then?',ja:'それで、どうなる？ 良いことを 1 文で',start:'As a result, …',o:[
+  {k:'SO WHAT',raw:'As a result, I can use the money for travel in summer.',fix:'As a result, I can use the money for travel in the summer.',hit:'As a result',say:'お金が浮いた先まで書けたので、理由の強さが伝わります。'}]},
+ {p:2,c:'rs',role:'Topic sentence',ask:'What is your second reason?',ja:'2 つ目の理由を、比べる形で',start:'Second, …',o:[
+  {k:'COMPARE',raw:'Second, home cooking is more healthier than restaurant food.',fix:'Second, home cooking is healthier than restaurant food.',hit:'healthier than restaurant food',say:'外食と比べたので、題の問いにまっすぐ答えています。healthier だけで比べる形なので more は要りません。'}]},
+ {p:2,c:'ex',role:'Detail',ask:'How do you know? Give me an example.',ja:'それが分かる例を 1 つ',start:'For example, …',o:[
+  {k:'PERSON',raw:'For example, my father stopped eating out and he lose 5 kilograms in three months.',fix:'For example, my father stopped eating out, and he lost 5 kilograms in three months.',hit:'my father',say:'お父さんの話で説得力が出ました。stopped に合わせて lost に。'},
+  {k:'NUMBER',raw:'For example, one restaurant lunch have more than 1,000 calories.',fix:'For example, one restaurant lunch can have more than 1,000 calories.',hit:'more than 1,000 calories',say:'数字で比べやすくなりました。どの店でもではないので can have が安全です。'}]},
+ {p:3,c:'cs',role:'Conclusion',ask:'Say your opinion again in different words.',ja:'thesis を別の言葉で言い換えて締めよう',start:'In conclusion, …',o:[
+  {k:'ECHO',raw:'In conclusion, cook at home is good for our wallets and our bodies.',fix:'In conclusion, cooking at home is good for our wallets and our bodies.',hit:'our wallets and our bodies',say:'money と healthier を wallets と bodies に言い換えて、きれいに締まりました。'}]}
+];
+const TIPS={SCENE:['when','場面で始める','いつ、どこで、何があったか'],QUESTION:['?','問いかける','読み手に聞いてみる'],MANY:['all','みんなの話にする','自分の外に広げる'],PREVIEW:['1, 2','理由を予告する','意見の後に because … and …'],
+'ONE POINT':['1','点は 1 つだけ','例はまだ言わない'],NUMBER:['25','数字を入れる','値段、時間、回数'],PERSON:['who','人を出す','家族や友だちの話'],'SO WHAT':['so','だからどうなる','良いことまで書く'],COMPARE:['-er','比べる','… than …'],ECHO:['≈','言い換える','同じ意味を別の言葉で']};
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const words=s=>(s.match(/[A-Za-z0-9][A-Za-z0-9',.-]*/g)||[]).length;
+const S={screen:'home',i:0,phase:'write',opt:0,done:[],reply:null};
+const step=()=>STEPS[S.i];
+const total=()=>S.done.reduce((n,d)=>n+words(d.text),0);
+function diff(a,b){const x=a.split(' '),y=b.split(' '),L=x.map(()=>[]).concat([[]]);for(let i=x.length;i>=0;i--){L[i]=L[i]||[];for(let j=y.length;j>=0;j--)L[i][j]=i===x.length||j===y.length?0:x[i]===y[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1])}
+ const o=[],n=[];let i=0,j=0;while(i<x.length||j<y.length){if(i<x.length&&j<y.length&&x[i]===y[j]){o.push([x[i++],0]);n.push([y[j++],0])}else if(j<y.length&&(i===x.length||L[i][j+1]>=L[i+1][j]))n.push([y[j++],1]);else o.push([x[i++],1])}return[o,n]}
+function markHit(text,hit){const at=hit?text.indexOf(hit):-1;return at<0?esc(text):esc(text.slice(0,at))+'<mark>'+esc(hit)+'</mark>'+esc(text.slice(at+hit.length))}
+function replyHtml(r){const[o,n]=diff(r.raw,r.text);const j=(l,t)=>l.map(([w,c])=>c?`<${t}>${esc(w)}</${t}>`:esc(w)).join(' ');
+ return `<dl class="reply"><dt>書いた文</dt><dd class="en">${j(o,'del')}</dd><dt>直した文</dt><dd class="en">${j(n,'ins')}</dd>${r.hit?`<dt>コツが効いた所</dt><dd><span class="en"><mark>${esc(r.hit)}</mark></span></dd>`:''}<dt>ひとこと</dt><dd>${r.say}</dd></dl>`}
+function makeReply(raw,opt){const o=step().o[opt];const same=raw.trim()===o.raw;
+ return{raw:raw.trim(),text:same?o.fix:raw.trim(),hit:same?o.hit:'',k:o.k,own:!same,say:same?o.say:'（モックなので、見本と違う文はそのまま使います。本物ではここで AI が直します）'}}
+function essayHtml(){return '<div class="essay">'+PARTS.map((_,p)=>{const l=S.done.map((d,i)=>[d,STEPS[i]]).filter(([,s])=>s.p===p);return l.length?'<p>'+l.map(([d,s])=>`<span class="r-${s.c}">${markHit(d.text,d.hit)}</span>`).join(' ')+'</p>':''}).join('')+'</div>'}
+let timer=0;
+function send(){const t=$('#text');if(!t||!t.value.trim()){t&&t.focus();return}S.reply=makeReply(t.value,S.opt);S.phase='wait';draw();clearTimeout(timer);timer=setTimeout(()=>{S.phase='reply';S.done.push(S.reply);draw();const n=$('#next');n&&n.focus()},700)}
+function next(){S.phase='write';S.opt=0;S.reply=null;if(S.i>=STEPS.length-1)S.screen='end';else S.i++;draw();const t=$('#text');t&&t.focus()}
+function start(){S.screen='play';S.i=0;S.done=[];S.phase='write';S.opt=0;S.reply=null;draw();const t=$('#text');t&&t.focus()}
+function fillAll(n){S.done=STEPS.slice(0,n).map(s=>({raw:s.o[0].raw,text:s.o[0].fix,hit:s.o[0].hit,k:s.o[0].k,say:s.o[0].say}))}
+function go(x){clearTimeout(timer);S.screen=x;S.phase='write';S.opt=0;S.reply=null;if(x==='play'){if(S.done.length>=STEPS.length||!S.done.length){S.done=[];S.i=0}else S.i=S.done.length}if(x==='end')fillAll(9);draw()}
+function sample(){if(S.screen!=='play'){start()}if(S.phase==='reply'){next();if(S.screen!=='play')return}if(S.phase!=='write')return;const t=$('#text');t.value=step().o[S.opt].raw;t.focus()}
+function draw(){render();document.querySelectorAll('.mock [data-s]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===S.screen)))}
+const writeBox=label=>`<textarea id="text" aria-label="英語で書く" placeholder="${esc(step().start)}" ${S.phase==='wait'?'disabled':''}>${S.phase==='wait'?esc(S.reply.raw):''}</textarea>
+ <div class="acts"><span>${S.phase==='wait'?'<span class="dots"><i></i><i></i><i></i></span>読んでいます':'1 文で大丈夫。分からない語は日本語のままで OK'}</span><button class="go" id="send" ${S.phase==='wait'?'disabled':''}>${label}</button></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-start]');if(!b)return;if(b.dataset.s)go(b.dataset.s);else if(b.id==='sample')sample();else if(b.id==='send')send();else if(b.id==='next')next();else if('start' in b.dataset)start();else if(b.dataset.opt){const v=$('#text')?.value;S.opt=+b.dataset.opt;draw();if(v)$('#text').value=v}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target.id==='text')send()});
+// 画面を撮るため: #play-4 のように始められる（#reply-4 は返事が出た所）
+function boot(){const m=/^#(home|play|reply|end)(?:-(\d))?$/.exec(location.hash);if(m){const n=+(m[2]||0);if(m[1]==='end')go('end');else if(m[1]!=='home'){fillAll(n);S.screen='play';S.i=n;if(m[1]==='reply'){S.reply=makeReply(step().o[0].raw,0);S.done.push(S.reply);S.phase='reply'}}}draw()}
+// --- 案 B ---
+const PIECES=['入口の看板','庭と小道','玄関と土台','1 階の壁','1 階の窓','ひさし','2 階の壁','2 階の窓','屋根と煙突'];
+const WIN=(x,y,w,h,lit)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${lit?'#ffe09a':'#bfe3ee'}" stroke="#fff" stroke-width="7"/><path d="M${x+w/2} ${y}v${h}M${x} ${y+h/2}h${w}" stroke="#fff" stroke-width="4"/>`;
+// 部品ごとの、本物の絵と設計図の線
+const DRAW=[
+ l=>`<path d="M96 566l12-84h52l12 84h-12l-3-18h-46l-3 18z" fill="#7a4a2b"/><rect x="104" y="480" width="60" height="62" rx="4" fill="#33443d"/><text x="134" y="507" text-anchor="middle" font-family="Georgia,serif" font-size="17" font-weight="700" fill="#ffd76a">$25</text><text x="134" y="529" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#fff">lunch?</text>`,
+ l=>`<path d="M316 566h68l58 78H258z" fill="#e2cfa7"/><rect x="600" y="500" width="14" height="66" fill="#7a4a2b"/><circle cx="607" cy="462" r="46" fill="#5b9a55"/><circle cx="580" cy="486" r="30" fill="#6bab62"/><circle cx="636" cy="488" r="30" fill="#4f8a4a"/><g fill="#e8705a"><circle cx="596" cy="452" r="6"/><circle cx="620" cy="476" r="6"/><circle cx="582" cy="484" r="6"/></g>`,
+ l=>`<rect x="178" y="542" width="344" height="26" rx="3" fill="#9b8f80"/><path d="M178 554h344" stroke="#85796a" stroke-width="2"/>`,
+ l=>`<rect x="194" y="404" width="312" height="140" fill="#e9a66b"/><path d="M194 440h312M194 476h312M194 512h312" stroke="#d99253" stroke-width="3"/>`,
+ l=>WIN(214,452,78,58,l)+WIN(408,452,78,58,l),
+ l=>[204,398].map(x=>`<path d="M${x} 418h98l10 26H${x-10}z" fill="#c8452f"/><path d="M${x+20} 418h20l2 26h-24zM${x+60} 418h20l4 26h-24z" fill="#fff4e0"/>`).join(''),
+ l=>`<rect x="194" y="262" width="312" height="136" fill="#f3d9a4"/><rect x="186" y="394" width="328" height="14" rx="3" fill="#fff4e0"/>`,
+ l=>[222,319,416].map(x=>WIN(x,292,62,68,l)+`<rect x="${x-5}" y="362" width="72" height="13" rx="3" fill="#8a5735"/><g fill="#e8705a"><circle cx="${x+10}" cy="360" r="7"/><circle cx="${x+31}" cy="358" r="7"/><circle cx="${x+52}" cy="360" r="7"/></g>`).join(''),
+ l=>`<rect x="436" y="146" width="38" height="84" fill="#a9553c"/><rect x="430" y="140" width="50" height="13" rx="2" fill="#8c422d"/><path d="M455 128q-16-16 0-32t0-34" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="8" stroke-linecap="round"/><path d="M164 266L350 142l186 124z" fill="#2f6f62"/><path d="M164 266h372" stroke="#245a4f" stroke-width="10" stroke-linecap="round"/><circle cx="350" cy="216" r="20" fill="#ffe09a" stroke="#fff" stroke-width="6"/>`];
+const DOOR=l=>`<rect x="318" y="448" width="64" height="96" rx="4" fill="#2f6f62" stroke="#fff4e0" stroke-width="6"/><rect x="330" y="462" width="40" height="30" rx="3" fill="${l?'#ffe09a':'#bfe3ee'}"/><circle cx="372" cy="508" r="4" fill="#ffd76a"/>`;
+const LINE=[`<path d="M96 566l12-84h52l12 84zM104 480h60v62h-60z"/>`,`<path d="M316 566h68l58 78H258zM600 566v-60M614 566v-60"/><circle cx="607" cy="470" r="50"/>`,`<path d="M178 542h344v26H178zM318 448h64v94h-64z"/>`,`<path d="M194 404h312v138H194z"/>`,`<path d="M214 452h78v58h-78zM408 452h78v58h-78z"/>`,`<path d="M204 418h98l10 26H194zM398 418h98l10 26H388z"/>`,`<path d="M194 262h312v136H194z"/>`,`<path d="M222 292h62v68h-62zM319 292h62v68h-62zM416 292h62v68h-62z"/>`,`<path d="M164 266L350 142l186 124zM436 196v-50h38v76"/>`];
+const ORDER=[1,2,3,6,8,4,7,5,0];
+function lights(n){let o='<path d="M172 400Q350 442 528 400" fill="none" stroke="#33443d" stroke-width="3"/>';for(let i=0;i<n;i++){const t=(i+.5)/9,x=172+356*t,y=400+84*t*(1-t);o+=`<circle cx="${x}" cy="${y+8}" r="13" fill="#ffd76a" opacity=".35"/><circle cx="${x}" cy="${y+8}" r="6.5" fill="#ffd76a"/>`}return o}
+function house(n,lit,fresh){let o='';ORDER.forEach(i=>{if(i<n)o+=`<g class="${i===fresh?'drop':''}">${DRAW[i](lit)}</g>`;if(i===3&&n>2)o+=`<g class="${fresh===2?'drop':''}">${DOOR(lit)}</g>`});return o}
+function blueprint(n){return`<g fill="none" stroke="#cfe2f7" stroke-width="2" stroke-dasharray="7 6">${LINE.map((l,i)=>i>=n?`<g opacity=".6">${l}</g>`:'').join('')}</g>`}
+const target=n=>n<9?`<g class="pulse" fill="none" stroke="#1a3d6b" stroke-width="10" stroke-linejoin="round">${LINE[n]}</g><g class="pulse" fill="rgba(255,215,106,.25)" stroke="#ffd76a" stroke-width="4">${LINE[n]}</g>`:'';
+function site(){const n=S.done.length,r=S.phase==='reply';return`<svg viewBox="30 60 640 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><rect x="-600" y="566" width="1900" height="140" fill="${n>1?'#7fb56b':'#1f467a'}"/><path d="M-600 566h1900" stroke="#cfe2f7" stroke-width="2"/>${blueprint(n)}${house(n,n>5,r?n-1:-1)}${n>6?lights(S.done.filter(d=>d.hit).length):''}${r?'':target(n)}</svg>`}
+function mini(x,s,wall,roof,h,win){let w='';for(let r=0;r<h;r++)for(let c=0;c<3;c++)if(r<h-1||c!==1)w+=`<rect x="${14+c*32}" y="${-h*42+12+r*42}" width="18" height="22" fill="${win}"/>`;return`<g transform="translate(${x} 330) scale(${s})"><rect y="${-h*42}" width="110" height="${h*42}" fill="${wall}"/>${w}<path d="M-10 ${-h*42}L55 ${-h*42-46}l65 46z" fill="${roof}"/><rect x="44" y="-26" width="22" height="26" fill="#5c3a28"/></g>`}
+const lot=(x,t)=>`<g transform="translate(${x} 330)"><path d="M0 0v-120h130V0M-10-120L65-172l75 52z" fill="rgba(36,81,138,.12)" stroke="#24518a" stroke-width="3" stroke-dasharray="8 6"/><text x="65" y="-56" text-anchor="middle" font-family="Georgia,serif" font-size="21" font-weight="700" fill="#24518a">${t}</text></g>`;
+const LOTS=[['Cooking or eating out?','自炊と外食、どちらが良いか'],['Trains or cars?','電車と車、どちらが良いか'],['Studying abroad','留学するべきか']];
+function render(){const m=$('#main');
+ if(S.screen==='home'){m.innerHTML=`<section class="town"><div class="sky"><svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><circle cx="840" cy="70" r="34" fill="#fff3cf"/><g fill="#fff" opacity=".85"><path d="M500 110q6-28 34-22 14-26 42-10 30-4 30 32zM960 150q6-24 30-18 14-22 38-8 24-2 26 26z"/></g><path d="M0 260q200-90 430-20t420-20 350 10v170H0z" fill="#a5cf9a"/><rect x="-1000" y="328" width="3200" height="80" fill="#7fb56b"/><path d="M-1000 362h3200" stroke="#e2cfa7" stroke-width="22"/>
+ ${mini(70,1.25,'#e9a66b','#2f6f62',2,'#ffe9b8')}${lot(240,'cooking')}${mini(410,1.35,'#d98c7a','#6b3f58',3,'#ffe9b8')}${mini(600,1.1,'#f3d9a4','#c8452f',2,'#ffe9b8')}${lot(745,'trains')}${mini(893,1.25,'#9dbccf','#24518a',2,'#ffe9b8')}${lot(1048,'abroad')}</svg>
+ <h1>どこに建てる？<small>エッセイを 1 本書くと、建物が 1 つ建ちます</small></h1><p class="size"><b>1,320 語</b>建物 4 つの町</p></div>
+ <div class="lots"><h2>空き地（書けるお題）</h2><div>${LOTS.map(([a,b])=>`<button data-start><b>${a}</b><small>${b}</small></button>`).join('')}</div></div></section>`;return}
+ if(S.screen==='end'){m.innerHTML=`<section class="done"><div class="dusk"><svg viewBox="30 40 640 620" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g transform="translate(0 236)" opacity=".55">${mini(-220,1.4,'#4a4468','#332f50',3,'#ffd76a')}${mini(-40,1.2,'#554a6b','#3a3354',2,'#ffd76a')}${mini(560,1.3,'#4a4468','#332f50',3,'#ffd76a')}${mini(740,1.3,'#554a6b','#3a3354',2,'#ffd76a')}</g><rect x="-600" y="566" width="1900" height="140" fill="#4d7a52"/>${house(9,true,-1)}${lights(S.done.filter(d=>d.hit).length)}</svg></div>
+ <div class="work"><h1>${TOPIC.en}</h1>${essayHtml()}<p class="msg">${total()} 語のエッセイで、建物が 1 つ建ちました。町は ${(1320+total()).toLocaleString()} 語になりました。</p><button class="go" data-s="home">町へ戻る</button></div></section>`;return}
+ const r=S.phase==='reply',tip=TIPS[step().o[S.opt].k],s=step();
+ m.innerHTML=`<section class="play"><div class="plan">${site()}<p class="cap"><b>${TOPIC.en}</b><span>${S.done.length} / 9 の部品ができた。${total()} 語</span></p></div><div class="work">
+ <p class="now">${r?`${PIECES[S.i]}ができました${S.reply.hit?'。コツが効いて、明かりも 1 つ増えます':''}`:`次に作る: ${PIECES[S.i]}（${s.role}）`}</p>
+ ${r?`<div style="margin-top:.9rem">${replyHtml(S.reply)}</div><div class="acts" style="margin-top:.9rem"><span></span><button class="go" id="next">${S.i===8?'完成した町を見る':'次の部品へ'}</button></div>`:`<h2>${s.ask}</h2><p class="ja">${s.ja}</p><p class="tip"><b>コツ</b><span>${tip[1]}。${tip[2]}</span></p>${writeBox('建てる')}`}
+ <ul class="ledger">${STEPS.map((x,i)=>`<li class="${i===S.i&&!r?'on':''}"><b>${PIECES[i]}</b>${S.done[i]?`<p>${markHit(S.done[i].text,S.done[i].hit)}</p>`:`<span class="blank">${x.role}</span>`}</li>`).join('')}</ul></div></section>`}
+boot()
+</script></body></html>

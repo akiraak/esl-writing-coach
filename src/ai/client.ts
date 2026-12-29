@@ -1,4 +1,5 @@
 import { isMultiParagraph } from '../shared/assignment.js'
+import type { HouseRetell, HouseTopic } from '../shared/house.js'
 import type { IdeaSuggestions, OutlineReview, ThemeSuggestion } from '../shared/ideas.js'
 import type { PracticeReply, PracticeSpec, PracticeTopic } from '../shared/practice.js'
 import type { CallJson } from './call.js'
@@ -9,6 +10,24 @@ import {
   draftChatSystem,
   parseDraftAnswer,
 } from './draft-chat.js'
+import {
+  buildHouseReplyPrompt,
+  buildHouseRetellPrompt,
+  buildHouseTopicsPrompt,
+  HOUSE_REPLY_SCHEMA,
+  HOUSE_REPLY_SYSTEM,
+  HOUSE_RETELL_SCHEMA,
+  HOUSE_RETELL_SYSTEM,
+  HOUSE_TOPICS_SCHEMA,
+  HOUSE_TOPICS_SYSTEM,
+  type HouseReplyInput,
+  type HouseReplyOutput,
+  type HouseRetellInput,
+  type HouseTopicSpec,
+  parseHouseReplyOutput,
+  parseHouseRetellOutput,
+  parseHouseTopicsOutput,
+} from './house.js'
 import {
   buildIdeasPrompt,
   buildThemesPrompt,
@@ -102,6 +121,12 @@ export interface Ai {
   createPairs(spec: PracticeSpec): Promise<PracticeTopic[]>
   /** 練習で書いた文を、サポートと detail などに分けて直す（判定はしない）。 */
   replyPractice(input: PracticeReplyInput): Promise<PracticeReply>
+  /** エッセイの街のお題をまとめて作る。 */
+  createHouseTopics(spec: HouseTopicSpec): Promise<HouseTopic[]>
+  /** 街で書いた 1 文への、住人と先生の返事と、次の質問。 */
+  replyHouse(input: HouseReplyInput): Promise<HouseReplyOutput>
+  /** 書き上げたエッセイを、住人が自分の言葉で言い返す（つなぎも整える）。 */
+  retellHouse(input: HouseRetellInput): Promise<HouseRetell>
 }
 
 export function createAi(callJson: CallJson): Ai {
@@ -195,6 +220,33 @@ export function createAi(callJson: CallJson): Ai {
         effort: 'medium',
       })
       return parsePracticeReplyOutput(text, input.step)
+    },
+    async createHouseTopics(spec) {
+      const { text } = await callJson({
+        system: HOUSE_TOPICS_SYSTEM,
+        user: buildHouseTopicsPrompt(spec),
+        schema: HOUSE_TOPICS_SCHEMA,
+        effort: 'medium',
+      })
+      return parseHouseTopicsOutput(text, spec)
+    },
+    async replyHouse(input) {
+      const { text } = await callJson({
+        system: HOUSE_REPLY_SYSTEM,
+        user: buildHouseReplyPrompt(input),
+        schema: HOUSE_REPLY_SCHEMA,
+        effort: 'medium',
+      })
+      return parseHouseReplyOutput(text, input)
+    },
+    async retellHouse(input) {
+      const { text } = await callJson({
+        system: HOUSE_RETELL_SYSTEM,
+        user: buildHouseRetellPrompt(input),
+        schema: HOUSE_RETELL_SCHEMA,
+        effort: 'medium',
+      })
+      return parseHouseRetellOutput(text, input.state)
     },
   }
 }

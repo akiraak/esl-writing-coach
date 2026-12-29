@@ -4,8 +4,10 @@ import path from 'node:path'
 import type { Ai } from '../ai/client.js'
 import { describeError, log } from '../log.js'
 import type { ParagraphStore } from '../paragraphs/store.js'
-import { handleApi, sendJson } from './api.js'
-import { CONTENT_SECURITY_POLICY, checkRequest, REQUEST_HEADER } from './guard.js'
+import type { AccessVerifier } from './access-jwt.js'
+import { handleApi } from './api.js'
+import { CONTENT_SECURITY_POLICY, checkRequest, needsLogin, REQUEST_HEADER } from './guard.js'
+import { sendJson } from './http.js'
 
 /**
  * HTTP サーバ。安全チェック（`guard.ts`）→ `/api/` は JSON の API、ほかは画面のファイル。
@@ -25,6 +27,8 @@ export interface AppOptions {
   /** AI。使えなければ null。 */
   ai?: Ai | null
   now?: () => string
+  /** 公開モードのときの公開の名前と、ログインの検証。無ければローカルだけ。 */
+  publicMode?: { host: string; verifier: AccessVerifier } | null
 }
 
 /** 配るファイル（URL のパス → どこの何か）。これ以外は 404。 */
@@ -77,6 +81,17 @@ async function serveStatic(
   res.end(method === 'HEAD' ? undefined : body)
 }
 
+/** 公開モードで、ログインしていないリクエストを断る理由（通してよければ null）。 */
+async function loginError(req: IncomingMessage, options: AppOptions): Promise<string | null> {
+  const { publicMode, port } = options
+  if (!needsLogin(req.headers.host, req.socket.remoteAddress, port)) return null
+  if (!publicMode) return 'ローカルからだけ使えます'
+  const result = await publicMode.verifier.verify(
+    req.headers['cf-access-jwt-assertion'] as string | undefined,
+  )
+  return result.ok ? null : result.reason
+}
+
 export function createAppHandler(options: AppOptions) {
   return (req: IncomingMessage, res: ServerResponse): void => {
     const method = req.method ?? 'GET'
@@ -89,16 +104,23 @@ export function createAppHandler(options: AppOptions) {
         requestHeader: req.headers[REQUEST_HEADER] as string | undefined,
       },
       options.port,
+      options.publicMode?.host ?? null,
     )
     if (rejection !== null) {
       sendJson(res, rejection.status, { error: 'forbidden', message: rejection.error })
       return
     }
     const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
-    const done = pathname.startsWith('/api/')
-      ? handleApi(req, res, pathname, options)
-      : serveStatic(res, method, pathname, options)
-    done.catch((error: unknown) => {
+    const respond = async () => {
+      const denied = await loginError(req, options)
+      if (denied !== null) {
+        // 理由はログにだけ出す（外には手がかりを出さない）
+        log.warn(`ログインを確かめられません: ${denied}`)
+        sendJson(res, 403, { error: 'forbidden', message: 'ログインが必要です' })
+      } else if (pathname.startsWith('/api/')) await handleApi(req, res, pathname, options)
+      else await serveStatic(res, method, pathname, options)
+    }
+    respond().catch((error: unknown) => {
       log.error(`${method} ${pathname}: ${describeError(error)}`)
       if (!res.headersSent) sendJson(res, 500, { error: 'internal', message: '内部エラー' })
       else res.end()

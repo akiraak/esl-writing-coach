@@ -1,7 +1,7 @@
 {
   "name": "esl-writing-coach",
   "version": "0.1.0",
-  "description": "ESL の授業の opinion paragraph を、学びながら書くためのツール（自分専用・ローカル）",
+  "description": "ESL の授業の文章を、学びながら書くためのツール（自分専用）",
   "license": "MIT",
   "private": true,
   "type": "module",

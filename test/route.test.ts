@@ -62,4 +62,12 @@ describe('parseRoute', () => {
     ]
     for (const route of routes) assert.deepEqual(parseRoute(routeHash(route)), route)
   })
+
+  it('街と、1 軒の家', () => {
+    assert.deepEqual(parseRoute('#/town'), { name: 'town' })
+    assert.deepEqual(parseRoute('#/town/12'), { name: 'house', id: 12 })
+    assert.equal(parseRoute('#/town/x').name, 'not-found')
+    assert.equal(routeHash({ name: 'town' }), '#/town')
+    assert.equal(routeHash({ name: 'house', id: 12 }), '#/town/12')
+  })
 })
