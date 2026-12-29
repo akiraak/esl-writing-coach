@@ -10,7 +10,7 @@
  * - 書き込み（GET / HEAD 以外）は **`X-ESL-Request: 1` と `Content-Type: application/json`** を必須にする。
  *   別のオリジンのページは事前確認（CORS preflight）なしにこのヘッダを付けられず、こちらは CORS を許さないので送れない
  *
- * 公開モード（`docs/plans/publish-g3plus.md`）では、公開の名前（`https://<名前>`）も受ける。そのときは Cloudflare Access の
+ * 公開モード（`docs/plans/archive/publish-g3plus.md`）では、公開の名前（`https://<名前>`）も受ける。そのときは Cloudflare Access の
  * JWT が必須（`needsLogin`）。免除するのは、ループバックからローカルの名前で来たものだけ。
  */
 

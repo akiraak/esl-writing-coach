@@ -7,7 +7,7 @@ import { describeError } from '../log.js'
  * CF Access はエッジで認証済みのリクエストにこの JWT を付けて origin に渡す。
  * アプリ側でも署名・iss・aud・期限・email を検証することで、CF 側の設定事故
  * （Application の当て忘れ・ポリシー誤り）があっても本文に到達できない二重の壁になる。
- * 使うのは自分だけなので、許すメールアドレスは設定した人だけ（`docs/plans/publish-g3plus.md`）。
+ * 使うのは自分だけなので、許すメールアドレスは設定した人だけ（`docs/plans/archive/publish-g3plus.md`）。
  *
  * daily-note の `src/web/access-jwt.ts` から移した（元は discord-manager）。
  * **service token（`common_name`）は受け付けない** — このアプリはブラウザからしか使わない。

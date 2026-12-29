@@ -26,7 +26,7 @@ import { createAppHandler, listen } from './server/server.js'
 
 /**
  * 起動（`npm start` / `./run-server.sh`）。設定を読み、DB を開いて待ち受ける（ローカルだけなら 127.0.0.1、
- * 公開モードなら 0.0.0.0 で、Cloudflare Access のログインが必須。`docs/plans/publish-g3plus.md`）。
+ * 公開モードなら 0.0.0.0 で、Cloudflare Access のログインが必須。`docs/plans/archive/publish-g3plus.md`）。
  *
  * - データはローカルの SQLite（既定は `data/esl-writing.db`）。Dropbox の設定があれば DB を毎時バックアップする（変わっていれば）
  * - macOS は `esl-writing.localhost` を IPv6 の `::1` に先に引き、ブラウザによっては 127.0.0.1 に

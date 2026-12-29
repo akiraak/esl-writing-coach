@@ -2,7 +2,7 @@
 
 ESL Writing を自宅サーバ g3plus（Docker / Cloudflare Tunnel）に載せるための契約。**このファイルが正本**で、
 g3plus-ops リポジトリの `eslwriting/`（`Dockerfile`・`docker-compose.yml`・`.env`）はここに従う。手順は g3plus-ops の `docs/workflows/eslwriting.md`。
-決めた経緯は [プラン](../plans/publish-g3plus.md)。
+決めた経緯は [プラン](../plans/archive/publish-g3plus.md)。
 
 - 公開 URL: `https://eslwriting.chobi.me/`
 - コンテナ名 / サービス名: `eslwriting`（Tunnel の宛先は `http://eslwriting:3021`）

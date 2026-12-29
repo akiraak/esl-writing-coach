@@ -54,3 +54,5 @@
 - 2026-12-08 AI の生成中をアニメーションで示す（3 つの点が順に光る。練習と編集画面の AI 全部。[plan](docs/plans/archive/ai-working-animation.md)）
 - 2026-12-08 練習の入口を一覧の画面にする（ヘッダの「練習」= `#/practice`。上で種類を選び、説明を読んで始める。下に練習したもの。[plan](docs/plans/archive/practice-home.md)）
 - 2026-12-29 「エッセイの街」を作る（ヘッダの「街」。住人の質問に英語 1 文ずつ答えると家が建ち、1 軒で序論・本論・結論のあるエッセイが 1 本できる。大きさ 3 つ・住人 8 人・家具 24 種。読み手に伝わったことと先生の直しを分けて返す。DB の版 9 の `houses`。[plan](docs/plans/archive/essay-town.md)）
+- 2026-12-29 URL でアクセスできるように外部公開する（`https://eslwriting.chobi.me/`。自分だけ・g3plus・Cloudflare Access とアプリの JWT の検証・AI は Claude Code のログイン・DB は新規。契約は `docs/specs/deploy-g3plus.md`。[plan](docs/plans/archive/publish-g3plus.md)）
+- 2026-12-29 バックアップの判定を全部の表の中身から行う（街・練習・「AI に質問」・日本語訳だけを変えたときに、毎時のバックアップが動いていなかった）
