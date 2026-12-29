@@ -11,6 +11,9 @@
   - [x] Step 1: アプリの公開モード（JWT の検証・待ち受け。契約は `docs/specs/deploy-g3plus.md`）
   - [x] Step 2: g3plus-ops の設定（`eslwriting/` の Dockerfile・compose、手順書。PC の Docker で 3 つのモードを確かめた）
   - [ ] Step 3: 公開（Access と Tunnel はユーザーの手作業）
+    - [x] push して g3plus で起動（2026-12-29。まだ外からは開けない）
+    - [x] Claude Code のトークン（ユーザー）・Access のアプリ・公開モード・Tunnel・DNS（2026-12-29。外からはログインへ移る）
+    - [ ] ユーザー: ログインして開き、街で 1 文書いて返事が来るのを確かめる
   - [ ] Step 4: 後片付け（`AGENTS.md` の前提など）
 
 ## 実装（MVP）
