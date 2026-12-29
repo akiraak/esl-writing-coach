@@ -15,6 +15,7 @@ import {
   backupIfChanged,
   backupNow,
   backupsToDelete,
+  dataStamp,
 } from '../src/paragraphs/backup.js'
 import { openDatabase } from '../src/paragraphs/database.js'
 import { createParagraphStore } from '../src/paragraphs/store.js'
@@ -155,5 +156,47 @@ describe('バックアップ', () => {
       client: { ...dropbox.client, upload: () => Promise.reject(new Error('x')) },
     }
     assert.equal(await backupIfChanged(broken), false)
+  })
+
+  it('どの表が変わっても、消えても気付く（表を足したときに漏れない）', () => {
+    const db = openDatabase(':memory:')
+    db.exec('PRAGMA foreign_keys = OFF')
+    assert.equal(dataStamp(db), '')
+    const tables = db
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('meta', 'sqlite_sequence')`,
+      )
+      .all()
+      .map((row) => String(row['name']))
+    assert.ok(tables.includes('houses') && tables.includes('practice_topics'))
+    db.exec('PRAGMA ignore_check_constraints = ON')
+    for (const table of tables) {
+      const before = dataStamp(db)
+      const columns = db.prepare(`PRAGMA table_info("${table}")`).all()
+      const values = columns.map((c) => (String(c['type']).startsWith('INT') ? '1' : "'x'"))
+      db.exec(`INSERT INTO "${table}" VALUES (${values.join(', ')})`)
+      assert.notEqual(dataStamp(db), before, table)
+      db.exec(`DELETE FROM "${table}"`)
+      assert.equal(dataStamp(db), before, table)
+    }
+  })
+
+  it('街の家を建てただけでも上げる', async () => {
+    const db = openDatabase(':memory:')
+    const store = createParagraphStore(db)
+    const dropbox = fakeDropbox()
+    const options = {
+      db,
+      client: dropbox.client,
+      root: ROOT,
+      tempFile: path.join(tmp, 'house.db'),
+      today: () => '2026-12-29',
+    }
+    store.addHouses([{ question: 'Pets?', ja: '', resident: 'ken' }], 'own')
+    assert.equal(await backupIfChanged(options), true)
+    assert.equal(await backupIfChanged(options), false)
+    const [house] = store.listHouses()
+    store.appendHouseRecord(house?.id ?? 0, 0, { type: 'size', size: 'one', at: 'x' })
+    assert.equal(await backupIfChanged(options), true)
   })
 })

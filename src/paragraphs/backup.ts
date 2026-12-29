@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import type { DatabaseSync } from 'node:sqlite'
 import { type DropboxClient, isConflictError, isNotFoundError } from '../dropbox/client.js'
@@ -32,20 +33,28 @@ export function backupsToDelete(names: readonly string[], keep = KEEP_BACKUPS): 
     .slice(keep)
 }
 
-/** DB の中身が最後に変わった時刻（ISO8601）。空なら空文字。 */
+/**
+ * DB の中身の指紋（前のバックアップから変わったかを見る）。1 行も無ければ空文字。
+ * **`meta` のほかの全部の表**を読む。表を 1 つずつ書き並べると、足したときに書き忘れて上がらなくなる
+ * （2026-12-29 まで、街・練習・「AI に質問」・日本語訳だけを変えてもバックアップしていなかった）。
+ */
 export function dataStamp(db: DatabaseSync): string {
-  const row = db
-    .prepare(`
-      SELECT max(t) AS t FROM (
-        SELECT max(updated_at) AS t FROM stages
-        UNION ALL SELECT max(updated_at) FROM feedbacks
-        UNION ALL SELECT max(created_at) FROM ai_results
-        UNION ALL SELECT max(created_at) FROM ai_questions
-        UNION ALL SELECT max(coalesce(deleted_at, created_at)) FROM paragraphs
-      )
-    `)
-    .get()
-  return typeof row?.['t'] === 'string' ? row['t'] : ''
+  const tables = db
+    .prepare(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'meta' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+    )
+    .all()
+    .map((row) => String(row['name']))
+  const hash = createHash('sha256')
+  let rows = 0
+  for (const table of tables) {
+    hash.update(`\n${table}\n`)
+    for (const row of db.prepare(`SELECT * FROM "${table}"`).iterate()) {
+      hash.update(JSON.stringify(row))
+      rows += 1
+    }
+  }
+  return rows === 0 ? '' : hash.digest('hex')
 }
 
 export interface BackupOptions {
