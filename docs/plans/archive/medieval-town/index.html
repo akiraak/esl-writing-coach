@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>エッセイの街 ｜ 水車の村のデザイン</title>
+<link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="smooth/town.css">
+<link rel="stylesheet" href="modern/town.css">
+<link rel="stylesheet" href="../essay-town/cafe/street.css">
+<body class="smooth modern">
+<header>
+  <div class="versions">
+    <select id="version" aria-label="デザインの種類">
+      <option value="modern">現代の水車の村</option>
+      <option value="smooth">中世の街・3D調</option>
+      <option value="pixel">中世の街・ドット絵</option>
+    </select>
+  </div>
+  <nav aria-label="デザイン案" title="左右キーで切り替え">
+    <a href="#homes"><b>A</b>桜の住宅街</a>
+    <a href="#cafe"><b>B</b>水辺のカフェ通り</a>
+    <a href="#park"><b>C</b>森の図書館公園</a>
+  </nav>
+  <div class="tools"><span>← → で切替</span><button id="view" aria-pressed="false">背景のみ</button></div>
+</header>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="home" viewBox="0 0 20 18">
+      <path fill="#381f27" d="M0 8h2V6h2V4h2V2h2V0h4v2h3V1h3v6h2v4h-2v7H2v-7H0z"/>
+      <path fill="#c95031" d="M1 9h2V7h2V5h2V3h2V1h2v2h2v2h2v2h2v2h2v1h-4V9H5v1H1z"/>
+      <path fill="#ffae46" d="M3 7h2V5h2V3h2V1h2v2H9v2H7v2H5v2H3z"/>
+      <path fill="#ffe3a0" d="M4 10h2V8h2V6h4v2h2v2h2v6H4z"/>
+      <path fill="#754131" d="M8 12h4v5H8zM9 8h2v2H9zM4 11h2v5H4zM14 11h2v5h-2z"/>
+    </symbol>
+    <symbol id="quill" viewBox="0 0 20 20">
+      <path fill="#492837" d="M0 19h2v-3h2v-4h1V8h2V6h2V4h2V2h4V1h5v6h-2v4h-2v2h-3v2H7v2H5v2H3v1H0z"/>
+      <path fill="#fff5b3" d="M6 13V9h2V7h2V5h2V3h4V2h3v4h-2v3h-2v2h-2v2z"/>
+      <path fill="#d18a35" d="M1 19v-1h2v-2h2v-2h2v-2h2v-2h2V8h2V6h2V4h2v2h-2v2h-2v2h-2v2h-1v2H7v2H5v2H3v1z"/>
+    </symbol>
+    <symbol id="cursor" viewBox="0 0 18 14">
+      <path fill="#311327" d="M0 0h18v5h-2v2h-2v2h-2v2h-2v2H8v-2H6V9H4V7H2V5H0z"/>
+      <path fill="#f48928" d="M1 1h16v3h-2v2h-2v2h-2v2h-1v1H8v-1H7V8H5V6H3V4H1z"/>
+      <path fill="#ffde44" d="M2 1h14v2h-2v2h-2v2h-2v2H8V7H6V5H4V3H2z"/>
+      <path fill="#ffffd2" d="M2 1h14v1H2z"/>
+    </symbol>
+    <symbol id="cottage" viewBox="0 0 32 32">
+      <rect x="5" y="12" width="22" height="17" rx="4" fill="#e3a459"/>
+      <path d="M6 13 16 5l10 8v11q0 3-3 3H9q-3 0-3-3z" fill="#fff0b6"/>
+      <path d="M12 28v-7a4 4 0 0 1 8 0v7" fill="#955839"/>
+      <path d="M4 15 14 5q2-2 4 0l10 10" fill="none" stroke="#be5036" stroke-width="6" stroke-linecap="round"/>
+      <path d="M4 14 14 4q2-2 4 0l10 10" fill="none" stroke="#ff8560" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="16" cy="13" r="2" fill="#7fbfa4"/>
+    </symbol>
+    <symbol id="feather" viewBox="0 0 32 32">
+      <path d="M6 24Q3 5 29 2l-1 8-6 4 5-1q-4 12-21 11" fill="#ffcd63" stroke="#d99042" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M7 22Q4 6 28 3Q13 12 7 22" fill="#ffefaa"/>
+      <path d="M3 29Q10 16 21 10" fill="none" stroke="#a36439" stroke-width="2.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pin" viewBox="0 0 48 40">
+      <path d="M9 5Q24 2 39 5Q46 6 42 13L29 32Q24 39 19 32L6 13Q2 6 9 5" fill="#ffac41" stroke="#fff9e9" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M11 10Q23 7 37 10L24 26Z" fill="#ffda60"/>
+    </symbol>
+    <symbol id="pencil" viewBox="0 0 32 32">
+      <g transform="rotate(42,16,16)">
+        <rect x="11" y="1" width="10" height="23" rx="3" fill="#ee8466"/>
+        <path d="M11 6h10v17l-5 8-5-8z" fill="#ffdcad"/>
+        <path d="M11 6h10v17H11z" fill="#e99c31"/>
+        <path d="M11 7h6v16h-6z" fill="#ffcd54"/>
+        <path d="M11 6h10v3H11z" fill="#c0cece"/>
+        <path d="M14 28h4l-2 3z" fill="#454052"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+<main>
+  <section id="game" aria-label="エッセイの街">
+    <div class="map">
+      <img id="scene" alt="">
+      <div id="markers"></div>
+      <div class="lots" role="group" aria-label="通りに並ぶ家"></div>
+    </div>
+    <div class="status frame">
+      <h1>エッセイの街</h1>
+      <div class="stats">
+        <svg><use href="#home"/></svg>4 <small>軒</small>
+        <svg><use href="#quill"/></svg><span id="words">826</span> <small>語</small>
+      </div>
+    </div>
+    <button class="own frame" id="own"><svg><use href="#quill"/></svg>自分のお題で建てる</button>
+    <aside>
+      <h2>広場で待つ住人</h2>
+      <div id="roster"></div>
+    </aside>
+    <article class="talk frame" aria-live="polite">
+      <div class="portrait"></div>
+      <div class="identity"><b id="name"></b><span id="life"></span></div>
+      <p id="question" lang="en"></p>
+      <p id="translation"></p>
+      <div class="actions">
+        <button id="build" class="primary"><svg><use href="#home"/></svg>家を建てる</button>
+        <button id="later">また今度</button>
+      </div>
+    </article>
+    <div class="guests" role="group" aria-label="広場で待つ 3 人のお題"></div>
+    <dialog class="frame" aria-labelledby="step">
+      <button id="close" aria-label="街に戻る">×</button>
+      <h2 id="step"></h2>
+      <div id="custom">
+        <input id="topic" maxlength="300" required aria-label="自分のお題" placeholder="授業の課題のテーマなど（日本語でも可）">
+        <label>だれに向けて書く？ <select id="reader"></select></label>
+        <button class="primary">このお題で建てる</button>
+      </div>
+      <div id="sizes">
+        <p id="chosen"></p>
+        <div class="choices">
+          <button value="3">ワンルーム<small>3 パラグラフ</small></button>
+          <button value="4">2 部屋の家<small>4 パラグラフ</small></button>
+          <button value="5">3 部屋の家<small>5 パラグラフ</small></button>
+        </div>
+        <div id="writing" hidden>
+          <label for="opinion">自分の意見を 1 文で</label>
+          <textarea id="opinion" lang="en" rows="3"></textarea>
+          <small>デザイン見本のため、入力内容は保存されません。</small>
+        </div>
+      </div>
+    </dialog>
+  </section>
+</main>
+<script src="../essay-town/cafe/street.js"></script>
+<script src="town.js"></script>
+</body>
+</html>

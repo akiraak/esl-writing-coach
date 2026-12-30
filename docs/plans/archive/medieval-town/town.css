@@ -1,0 +1,138 @@
+* { box-sizing:border-box }
+body { margin:0; background:#101115; color:#fcfbfa; font:15px "Yu Gothic UI","Noto Sans CJK JP",sans-serif; overflow:hidden }
+button,select,input,textarea { font:inherit; color:inherit }
+button,a { cursor:pointer; color:inherit; font-weight:bold }
+button { background:none; border:0; padding:0 }
+button:focus-visible,a:focus-visible { outline:3px solid #43edff; outline-offset:3px }
+button:hover { filter:brightness(1.13) }
+button:active { translate:0 2px }
+h1,h2,p { margin:0 }
+header,nav,nav a,.tools { display:flex; align-items:center }
+header { justify-content:space-between; height:58px; background:#1d1e23; padding:0 24px; border-bottom:1px solid #38383f }
+header strong,.tools { flex:1 }
+header span { font-size:12px; margin-left:8px; color:#bcbcc5; font-weight:400 }
+nav { gap:6px }
+nav a { border-radius:5px; gap:10px; padding:8px 18px; font-size:14px; color:#d2d3dc; text-decoration:none }
+nav a:hover,.tools button:hover { background:#33353c }
+nav a[aria-current=page] { background:#f1e8d6; color:#231e1f }
+nav b { font:700 15px monospace }
+.tools { gap:16px; justify-content:end }
+.tools button { border:1px solid #55575e; width:100px; padding:7px; border-radius:4px; font-size:13px }
+main { height:calc(100vh - 58px); display:grid; place-items:center; grid-template:100% / 100%; overflow:hidden }
+#game { --paper:#ffebbc; --ink:#422535; --edge:#341b26; --trim:#faca71; --inset:#91522f;
+  --accent:#fff4ce; --fill:#26725a; --shade:#154236; --glint:#71bc7d;
+  width:1280px; height:720px; flex:none; position:relative; overflow:hidden; color:var(--ink); font-size:18px;
+  background:#221921; font-family:"Yu Gothic","Noto Sans CJK JP",sans-serif }
+svg { width:30px; height:30px; shape-rendering:crispEdges; vertical-align:middle }
+.map,#scene,#markers { position:absolute; inset:0; width:100%; height:100% }
+#scene,.portrait { image-rendering:pixelated }
+.plain #game > :not(.map),.plain #markers,aside { display:none }
+#markers button { position:absolute; width:50px; height:100px; transform:translate(-50%,-37px); display:flex; justify-content:center; align-items:start }
+#markers button svg { width:45px; height:35px; filter:drop-shadow(0 3px 0 #28142088) }
+#markers button[aria-pressed=false]:not(:hover,:focus-visible) svg { display:none }
+#markers button[aria-pressed=false]:not(:hover,:focus-visible)::before {
+  content:""; margin-top:7px; width:32px; height:25px;
+  background:linear-gradient(#432436 0 0) 6px 9px / 4px 4px no-repeat,
+    linear-gradient(#432436 0 0) center 9px / 4px 4px no-repeat,
+    linear-gradient(#432436 0 0) 22px 9px / 4px 4px no-repeat,#fff8da;
+  clip-path:polygon(0 12%,10% 12%,10% 0,90% 0,90% 12%,100% 12%,100% 72%,90% 72%,90% 84%,60% 84%,50% 100%,40% 84%,10% 84%,10% 72%,0 72%) }
+#markers button[aria-pressed=false] { filter:drop-shadow(2px 0 #341831) drop-shadow(-2px 0 #341831) drop-shadow(0 -2px #341831) drop-shadow(0 2px #341831) }
+.frame { position:absolute; background:var(--paper); color:var(--ink); border:3px solid var(--edge);
+  box-shadow:0 0 0 3px var(--trim), 0 0 0 6px var(--edge), 0 6px 0 6px #1b102076, inset 0 0 0 3px var(--inset) }
+.status { top:26px; left:28px; text-align:center; padding:10px 20px 12px }
+h1 { font-size:24px; letter-spacing:3px; line-height:1.4 }
+.stats { display:flex; justify-content:center; align-items:center; gap:6px; font:bold 21px Georgia,serif; margin-top:6px }
+.stats svg { width:25px; height:24px }
+.stats svg + small + svg { margin-left:14px }
+.stats small { font:bold 15px "Yu Gothic",sans-serif }
+.own { right:28px; top:26px; display:flex; gap:10px; align-items:center; font-size:16px; padding:9px 18px }
+.own svg { width:24px }
+.talk { display:grid; align-content:center; column-gap:26px }
+.portrait { background:url(portraits.png) left center / 300% 100%; aspect-ratio:1; border:3px solid var(--edge); box-shadow:0 0 0 2px var(--trim),0 0 0 5px var(--inset) }
+.talk .portrait { grid-area:face }
+.identity { grid-area:id; display:flex; gap:18px; align-items:center }
+.identity b { font:bold 30px/1.1 Georgia,serif }
+.identity span { font-size:16px; font-weight:bold }
+#question { grid-area:en; font:bold 30px/1.18 "Times New Roman",Georgia,serif; text-wrap:balance }
+#translation { grid-area:ja; font-size:18px; line-height:1.5 }
+.actions { grid-area:act; display:flex; gap:14px }
+.primary,#later,.choices button { border:3px solid var(--edge); background:var(--fill); color:var(--accent);
+  box-shadow:inset 0 3px var(--glint),inset 0 -4px var(--shade),0 2px var(--edge);
+  display:flex; justify-content:center; align-items:center; padding:10px 18px; font-size:19px; gap:10px }
+#later,.choices button:not([aria-pressed=true]) { background:var(--paper); box-shadow:inset 0 0 0 2px var(--inset),0 2px var(--edge); color:var(--ink); font-size:17px }
+
+/* A　木枠と紙の会話窓 */
+.mill .frame { background:linear-gradient(#fff3ce,#ffdfa2); border-color:#7b3f27; box-shadow:0 0 0 3px #e79f48,0 0 0 6px #391c1b,0 6px 0 6px #2d140f80,inset 0 0 0 3px #bc7746,inset 0 0 0 6px #ffdc87 }
+.mill .status,.mill .own { color:#fff4cd; text-shadow:2px 2px #451f21; background:linear-gradient(#924328,#632523); box-shadow:0 0 0 3px #ffcc68,0 0 0 6px #3b1f20,0 6px 0 6px #2d140f80,inset 0 0 0 2px #c0723b; border-color:#492123 }
+.mill .talk { bottom:33px; left:70px; right:70px; height:170px; padding:0 30px; grid-template:"face id act" 40px "face en act" 52px "face ja act" 34px / 126px 1fr 198px }
+.mill .identity { color:#883622 }
+.mill #question { align-self:center; font-size:32px; letter-spacing:-.5px }
+.mill .actions { flex-direction:column; gap:10px }
+.mill .actions button { flex:1 }
+.mill #later { background:#ffefc5 }
+.mill .talk::before,.mill .talk::after { content:""; position:absolute; width:8px; height:8px; background:#fff3b1; border:3px solid #894025; box-shadow:0 140px #ffce57,0 140px 0 3px #894025; top:5px }
+.mill .talk::before { left:5px }
+.mill .talk::after { right:5px }
+
+/* B　城の紋章と名簿 */
+#game.keep { --paper:#202745; --ink:#fff7df; --trim:#e3b461; --edge:#140f21; --inset:#986937; --fill:#a02d40; --glint:#e45c59; --shade:#671f37;
+  background:repeating-linear-gradient(45deg,#191f3b 0 4px,#1c223f 4px 8px) }
+.keep .map { width:800px; height:800px; top:-16px; box-shadow:0 0 0 4px #332031,0 0 0 7px #f6ce7d,0 0 0 10px #523436 }
+.plain #game.keep { width:720px }
+.plain .keep .map { width:100%; height:100%; top:0 }
+.keep .status { left:810px; right:0; top:0; padding:25px 0 16px; border:0; box-shadow:none; background:none }
+.keep h1,.keep h2 { font-family:"Yu Mincho","Noto Serif CJK JP",serif }
+.keep h1 { font-size:29px; letter-spacing:5px }
+.keep h1::before,.keep h1::after { content:"◆"; font-size:17px; color:var(--trim); vertical-align:middle; padding:0 16px }
+.keep .stats { margin-top:10px }
+.keep aside { display:block; position:absolute; left:838px; right:28px; top:127px }
+.keep aside h2 { font-size:17px; letter-spacing:3px; background:#892739; text-align:center; line-height:34px; border-block:2px solid #efbb70 }
+#roster { display:grid; gap:7px; margin-top:14px }
+#roster button { position:relative; padding:6px 14px; display:grid; text-align:left; grid-template-columns:56px 1fr; gap:0 18px; align-items:center; border:2px solid #525573; background:#272e50 }
+#roster .portrait { grid-row:span 2; box-shadow:0 0 0 2px #916844 }
+#roster b { font:bold 22px Georgia,serif }
+#roster small { font-weight:500; font-size:15px }
+#roster button[aria-pressed=true] { background:#ffedc3; color:#482133; border-color:var(--trim); box-shadow:inset 0 0 0 2px #a87044 }
+#roster button[aria-pressed=true]::after { content:"◆"; color:#96373a; position:absolute; right:18px; top:18px }
+.keep .talk { top:436px; left:844px; right:34px; height:197px; padding:14px 18px; grid-template:"en" auto "ja" auto "act" 53px / 1fr; gap:10px }
+.keep .talk .portrait,.keep .identity { display:none }
+.keep #question { font-size:25px; color:#ffda88 }
+.keep #translation { font-size:16px }
+.keep .primary { flex:1 }
+.keep .own { top:auto; bottom:20px; right:28px; width:414px; justify-content:center; background:none; box-shadow:none; border:none; padding:6px; color:#f6ce89 }
+.keep .own:hover { text-decoration:underline }
+
+/* C　夜の港の小窓 */
+#game.harbor { --paper:#111541f5; --ink:#fff7e6; --edge:#0d0b29; --inset:#5264ad; --trim:#97dafa; --accent:#341d41; --fill:#ffcb67; --glint:#fff4a7; --shade:#ca753f }
+.harbor .frame { background:linear-gradient(125deg,#292467f7,#09143cf7 82%); box-shadow:0 0 0 2px #acdfff,0 0 0 5px #100e32,0 6px 0 5px #09061a88,inset 0 0 0 3px #525caa }
+.harbor .own { top:auto; bottom:27px; color:#ffe9a3 }
+.harbor .status { display:flex; align-items:center; gap:18px; padding:12px 20px }
+.harbor .stats { margin:auto; border-left:2px solid #8a85bb; padding-left:18px }
+.harbor h1 { font-size:21px; color:#ffe7a0 }
+.harbor .talk { bottom:27px; left:28px; width:734px; height:207px; padding:18px 26px; column-gap:22px;
+  grid-template:"face id" 32px "face en" 44px "face ja" 30px ". act" 60px / 106px 1fr }
+.harbor .identity b { color:#ffe18e; font-size:28px }
+.harbor .identity span,.harbor #translation { color:#d0dcff; font-size:16px }
+.harbor #question { font-size:27px; align-self:center }
+.harbor .actions { padding-top:11px }
+.harbor .primary { min-width:186px }
+.harbor #later { min-width:135px }
+
+dialog.frame { position:fixed; width:680px; padding:34px; font-size:18px; max-height:86vh }
+dialog::backdrop { background:#0d061baa }
+dialog h2 { margin-bottom:22px; font-size:25px }
+#close { position:absolute; right:25px; top:18px; font-size:32px }
+#chosen { overflow-wrap:anywhere; max-height:140px; overflow:auto }
+.choices { display:flex; gap:12px; margin-top:25px }
+.choices button { flex:1; flex-direction:column; font-size:17px; padding:14px 8px }
+.choices small { font-weight:normal }
+#writing { margin-top:26px }
+#writing small { display:block; margin-top:10px }
+input,select,textarea { color:#291b33; background:#fff9eb; padding:10px; border:2px solid var(--inset) }
+input,textarea { width:100%; margin:8px 0 18px; display:block; resize:none }
+#custom .primary { margin-top:24px }
+@media (max-width:1050px) {
+  header span { display:none }
+  header { padding:0 12px }
+  nav a { padding:8px 12px }
+}

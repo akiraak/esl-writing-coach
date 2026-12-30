@@ -1,0 +1,49 @@
+/* 比較用のナビゲーション */
+.versions { flex:1 }
+#version {
+  width:190px; margin:0; padding:8px 12px; color:#f3ede4; background:#2b2d34;
+  font-size:14px; font-weight:600; border:1px solid #55575e; border-radius:8px; cursor:pointer;
+}
+header nav { white-space:nowrap }
+header nav a { border-radius:8px }
+#view { border-radius:8px }
+.modern .portrait { background-image:url(portraits.png) }
+.modern .identity b { transform:none }
+.modern .status h1 { letter-spacing:1px }
+.modern .talk #question { font-family:"Trebuchet MS",Arial,sans-serif; font-size:29px }
+.modern .talk .actions button { border-radius:19px }
+.modern .mill .talk { border-radius:35px; bottom:25px; left:65px; right:65px }
+.modern .mill .status { display:flex; align-items:center; gap:17px; padding:12px 20px }
+.modern .stats { margin:0; border-left:1px solid #80808150; padding-left:13px; font-size:18px }
+.modern .stats svg + small + svg { margin-left:7px }
+.modern .stats svg { width:24px }
+.modern .mill .frame { box-shadow:0 6px 22px #29233b26,0 2px 3px #29233b15 }
+.modern .mill .own { height:52px }
+
+/* 桜の住宅街 */
+.modern #game.homes {
+  --paper:#fffefa; --ink:#263e43; --fill:#18786b; --chip:#ffdde1;
+  --secondary:#e4f2eb; --sub:#4c605f;
+}
+.homes .identity b { color:#88384b }
+.modern .homes .talk { border:4px solid #fff; background:linear-gradient(114deg,#fff0ef,#fffefa 38%) }
+
+/* 水辺のカフェ通り */
+#game:not(.cafe) :is(.lots,.guests), .plain :is(.lots,.guests), .cafe .talk { display:none }
+.modern .cafe #markers button { width:90px; height:172px }
+.modern .cafe .stats::before { content:"完成"; font-size:15px }
+.modern #game.cafe {
+  --paper:#fff8e9; --ink:#442b25; --fill:#b14b2b; --sub:#674839;
+  --chip:#ffda91; --secondary:#f7e7ce;
+}
+
+/* 森の図書館公園 */
+.modern #game.park {
+  --paper:#103c42f2; --ink:#f9fcf7; --fill:#ffdc80; --accent:#243c38;
+  --sub:#c4e7dd; --secondary:#24585a; --chip:#bee9d0;
+}
+.modern .park .frame { border:1px solid #bdf8d761; backdrop-filter:blur(12px) }
+.modern .park .identity b { color:#214e49 }
+.modern .park .portrait { border-color:#d2f0df }
+.modern .park .stats { border-color:#c4e7dd5e }
+.modern #markers button { width:104px; height:242px }

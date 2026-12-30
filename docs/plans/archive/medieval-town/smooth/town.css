@@ -1,0 +1,100 @@
+/* 3D 調の見本だけで使う色・素材。地図と会話の配置は2つの画風で共通。 */
+.smooth #game {
+  --paper:#fffae8; --ink:#513726; --fill:#227c69; --accent:white;
+  --inset:#e5cc9f; --sub:#775332; --chip:#ffe5b0; --secondary:#f3e9ce;
+  font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Noto Sans CJK JP",sans-serif;
+}
+.smooth #scene, .smooth .portrait { image-rendering:auto }
+.smooth svg { shape-rendering:geometricPrecision }
+.smooth #markers button[aria-pressed] { filter:drop-shadow(0 3px 3px #44251945) }
+.smooth #markers button:hover { translate:0 -4px }
+.smooth #markers button[aria-pressed=false]:not(:hover,:focus-visible)::before {
+  clip-path:none; border-radius:50px; height:25px; width:36px; margin-top:4px;
+  background:radial-gradient(circle,#774835 2.3px,transparent 2.7px) center / 8px 100% no-repeat,
+             radial-gradient(circle,#774835 2.3px,transparent 2.7px) left 6px center / 8px 100% no-repeat,
+             radial-gradient(circle,#774835 2.3px,transparent 2.7px) right 6px center / 8px 100% no-repeat,#fffaec;
+}
+.smooth #markers button[aria-pressed=false]:not(:hover,:focus-visible)::after {
+  content:""; position:absolute; top:23px; width:10px; height:10px; rotate:45deg;
+  background:#fffaec; border-radius:2px;
+}
+.smooth .frame {
+  background:var(--paper); color:var(--ink); text-shadow:none; border:0;
+  border-radius:32px; box-shadow:0 5px 0 #542c1c24,0 9px 30px #3525183b,inset 0 2px 0 #ffffff42;
+}
+.smooth .talk::before, .smooth .talk::after { display:none }
+.smooth .own { border-radius:50px; padding:10px 20px }
+.smooth .status { padding:12px 23px; border-radius:26px }
+.smooth .status h1 { letter-spacing:2px; font-size:22px }
+.smooth .stats { font:700 20px/1.3 Arial,sans-serif }
+.smooth .stats small { font-size:14px }
+.smooth .stats svg + small + svg { margin-left:12px }
+.smooth .stats svg,.smooth .own svg { width:28px; height:28px }
+.smooth .portrait {
+  background-image:url(portraits.png); border-radius:50%; border:4px solid #fffdf3;
+  box-shadow:0 2px 8px #53362433,0 0 0 1px #47270a1a;
+}
+.smooth .identity { gap:12px }
+.smooth .identity b {
+  font:700 21px/1.1 Arial,sans-serif; color:var(--sub); background:var(--chip);
+  padding:6px 18px; border-radius:40px; transform:rotate(-3deg);
+}
+.smooth .identity span { color:var(--sub); font-size:15px }
+.smooth #question { font-family:"Trebuchet MS",Arial,sans-serif; font-weight:700; letter-spacing:-.6px }
+.smooth #translation { color:var(--sub); font-weight:500 }
+.smooth .primary,.smooth #later,.smooth .choices button {
+  background:var(--fill); color:var(--accent); border:0; border-radius:40px;
+  box-shadow:inset 0 -4px #32190521,0 3px 5px #24170b12;
+}
+.smooth #later,.smooth .choices button:not([aria-pressed=true]) {
+  background:var(--secondary); color:var(--sub); box-shadow:inset 0 -3px #4225060d;
+}
+.smooth .choices button { border-radius:22px }
+.smooth input,.smooth select,.smooth textarea { border-radius:14px }
+.smooth .mill .talk { border-radius:45px; padding:0 35px }
+.smooth .mill #question { font-size:30px }
+.smooth .mill .actions { padding:5px 0 }
+
+/* B */
+.smooth #game.keep {
+  --paper:#ffffff; --ink:#293446; --chip:#f9dfbe; --sub:#684c33; --secondary:#f3eee6;
+  --fill:#ac4344; --accent:white; background:linear-gradient(#fff5dc,#fae8ce);
+}
+.smooth .keep .map { box-shadow:0 0 24px #7041122b }
+.smooth .keep .status { background:none; box-shadow:none; padding-top:22px }
+.smooth .keep h1 { font-size:29px; letter-spacing:4px }
+.smooth .keep h1::before,.smooth .keep h1::after { color:#ce9046; font-size:12px }
+.smooth .keep aside h2 { background:none; border:0; color:#956232; font-family:inherit; font-size:16px }
+.smooth #roster { margin-top:6px; gap:9px }
+.smooth #roster button {
+  border:2px solid transparent; border-radius:40px; background:#fffcf2aa; padding:6px 14px 6px 7px;
+}
+.smooth #roster button:hover { filter:none; background:white }
+.smooth #roster button[aria-pressed=true] {
+  background:white; color:var(--ink); border-color:#e3864b; box-shadow:0 5px 13px #8c57301c;
+}
+.smooth #roster button[aria-pressed=true]::after {
+  content:"✓"; width:28px; line-height:28px; border-radius:50%; text-align:center;
+  color:white; background:#b44d39; top:20px;
+}
+.smooth #roster b { font-family:Arial,sans-serif; font-size:20px }
+.smooth #roster .portrait { border-width:2px; box-shadow:none }
+.smooth .keep .talk { top:426px; left:838px; right:28px; padding:20px 24px; height:207px; box-shadow:0 5px 20px #92481312 }
+.smooth .keep #question { color:var(--ink); font-size:24px }
+.smooth .keep .own { background:none; box-shadow:none; color:var(--ink); bottom:13px }
+
+/* C */
+.smooth #game.harbor {
+  --paper:#161e46f5; --ink:#fffbf2; --sub:#d4e6ff; --chip:#394279;
+  --fill:#ffcf72; --accent:#342338; --secondary:#344275;
+}
+.smooth .harbor .frame { border:1px solid #a1c6fd88 }
+.smooth .harbor .stats { border-left:1px solid #ffffff4d }
+.smooth .harbor .talk { width:752px; padding:20px 28px }
+.smooth .harbor #question { font-size:25px }
+.smooth .harbor .identity b { color:#ffe29c }
+.smooth .harbor .portrait { border-color:#e0eaff }
+.smooth #markers button { width:64px; height:137px }
+.smooth .keep #markers button { width:58px; height:115px }
+.smooth .harbor #markers button { width:55px; height:112px }
+.tools { gap:8px }

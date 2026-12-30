@@ -1,0 +1,63 @@
+/* 1280 × 720 の街。家の屋根から門までを選べるようにする。 */
+.lots { position:absolute; inset:0; pointer-events:none }
+.lots button {
+  position:absolute; top:95px; bottom:370px; width:18%; padding:0; border:0;
+  display:flex; justify-content:center; align-items:end; background:none; cursor:pointer;
+  pointer-events:auto; color:#413023; font:700 18px/1.2 Arial,"Noto Sans CJK JP",sans-serif;
+}
+.lots button:nth-child(1) { left:3% }
+.lots button:nth-child(2) { left:21.5% }
+.lots button:nth-child(3) { left:41%; width:21%; top:64px; bottom:388px }
+.lots button:nth-child(4) { left:64%; width:15% }
+.lots button:nth-child(5) { left:80% }
+.lots span {
+  display:flex; align-items:center; gap:8px; padding:6px 15px 7px; background:#fff8e9;
+  border-radius:22px; border:2px solid #fffef8;
+  box-shadow:inset 0 -3px #9c5e2e24,0 2px 0 #75422d,0 4px 8px #42220a66;
+}
+.lots span::before {
+  content:''; width:23px; height:22px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill='%23286758' d='M1 4h22v16H1z'/%3E%3Cpath fill='%23fff8df' stroke='%23286758' stroke-width='1.7' stroke-linejoin='round' d='M12 5Q8 2 2 2v15q6 0 10 3 4-3 10-3V2q-6 0-10 3v15'/%3E%3Cpath fill='%23c8613b' d='M16 3l3-.6v9l-1.5-1-1.5 2z'/%3E%3C/svg%3E");
+}
+.lots .unfinished span { background:#ffda91; font-size:16px }
+.lots .unfinished span::before {
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l2-7L17 2q1-1 3 1l1 1q2 2 1 3L10 19z' fill='%23da673c' stroke='%23773922' stroke-linejoin='round' stroke-width='1.6'/%3E%3Cpath fill='%23fff8df' d='M4 20l1.6-5 3.5 3.5zM14 6l2-2 4.6 4.6-2 2z'/%3E%3C/svg%3E");
+}
+.lots button:is(:hover,:focus-visible) { filter:none; outline:none }
+.lots button:is(:hover,:focus-visible) span { translate:0 -5px; outline:4px solid #296958; background:white }
+/* 広場で待つ 3 人のカード。並びは広場の左右と同じで、足元より下に収める。 */
+.guests { position:absolute; left:24px; right:24px; bottom:13px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; align-items:end }
+.guests article {
+  display:grid; grid-template:"face who who later" 56px "q q q q" minmax(50px,auto) "ja ja build build" 42px / 56px 1fr auto auto;
+  gap:7px 12px; min-height:187px; padding:12px 18px; background:#fff8e9; color:#442b25; border-radius:24px;
+  outline:1px solid #d68c5380; outline-offset:-7px; box-shadow:0 6px 22px #43251747;
+}
+.guests article:is(.on,:focus-within) { outline:3px solid #ffac41; outline-offset:-3px }
+.guests .face { grid-area:face; width:56px; border-radius:16px; border:3px solid #fffaf2; aspect-ratio:1; background:url(../../medieval-town/modern/portraits.png) left center/300% 100%; box-shadow:0 2px 6px #492d172e; rotate:-3deg; transform:none }
+.guests article:nth-child(2) .face { background-position-x:50% }
+.guests article:nth-child(3) .face { background-position-x:100% }
+.guests .who { grid-area:who; align-self:center; display:grid; gap:3px; justify-items:start; font:700 14px/1.3 "Yu Gothic UI","Noto Sans CJK JP",sans-serif; color:#674839 }
+.guests .who b { font:700 18px/1.3 Arial,sans-serif; color:#442b25; background:#ffda91; padding:1px 13px; border-radius:10px }
+.guests h3 { grid-area:q; align-self:center; margin:0; font:700 21px/1.18 Georgia,"Times New Roman",serif; letter-spacing:-.2px; text-wrap:balance }
+.guests p { grid-area:ja; align-self:center; margin:0; font-size:14px; line-height:1.4; color:#674839; text-wrap:balance }
+.guests :is(.build,.later) { display:flex; align-items:center; justify-content:center; gap:7px; border:0; white-space:nowrap; font:700 16px/1 "Yu Gothic UI","Noto Sans CJK JP",sans-serif }
+.guests .build { grid-area:build; padding:0 18px 0 14px; border-radius:16px; background:#b14b2b; color:white; box-shadow:inset 0 -3px #44281524 }
+.guests .build svg { width:25px; height:25px }
+.guests .later { grid-area:later; align-self:center; height:34px; padding:0 13px; border-radius:13px; background:#f7e7ce; color:#674839; font-size:14px }
+.guests button { cursor:pointer }
+.guests .later:hover { background:#efdbb9; filter:none }
+.guests button:focus-visible { outline:3px solid #296958; outline-offset:2px }
+.house-preview {
+  background:#fff8e9; color:#442b25; border:none; border-radius:24px; padding:32px;
+  width:660px; max-height:86vh; box-shadow:0 12px 70px #43241452;
+  font:16px/1.6 "Yu Gothic UI","Noto Sans CJK JP",sans-serif;
+}
+.house-preview::backdrop { background:#26160d80 }
+.house-preview b { color:#296958 }
+.house-preview h2 { margin:10px 0; font:700 28px/1.2 Georgia,serif }
+.house-preview p { margin:12px 0; font:19px/1.5 Georgia,serif }
+.house-preview label { display:block; margin-top:18px; font-weight:bold }
+.house-preview textarea { display:block; width:100%; margin:8px 0; padding:10px; border:2px solid #c9ac89; border-radius:12px; font:19px/1.5 Georgia,serif }
+.house-preview button { display:block; margin:20px 0 0 auto; background:#b14b2b; color:white; padding:10px 24px; border:0; border-radius:26px; font:inherit; font-weight:bold; cursor:pointer }
+.house-preview :focus-visible { outline:3px solid #296958; outline-offset:3px }
+@media print { .house-preview { display:none } }

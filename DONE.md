@@ -56,3 +56,12 @@
 - 2026-12-29 「エッセイの街」を作る（ヘッダの「街」。住人の質問に英語 1 文ずつ答えると家が建ち、1 軒で序論・本論・結論のあるエッセイが 1 本できる。大きさ 3 つ・住人 8 人・家具 24 種。読み手に伝わったことと先生の直しを分けて返す。DB の版 9 の `houses`。[plan](docs/plans/archive/essay-town.md)）
 - 2026-12-29 URL でアクセスできるように外部公開する（`https://eslwriting.chobi.me/`。自分だけ・g3plus・Cloudflare Access とアプリの JWT の検証・AI は Claude Code のログイン・DB は新規。契約は `docs/specs/deploy-g3plus.md`。[plan](docs/plans/archive/publish-g3plus.md)）
 - 2026-12-29 バックアップの判定を全部の表の中身から行う（街・練習・「AI に質問」・日本語訳だけを変えたときに、毎時のバックアップが動いていなかった）
+- 2026-12-29 エッセイの街の中世風クォータービューのデザイン例を3案作成（水車の村・王都の広場・月夜の港町。[見本](docs/plans/archive/medieval-town/index.html#pixel-a)・[比較](docs/plans/archive/medieval-town.md)）
+- 2026-12-29 エッセイの街のデザイン3案に3D調の背景・住人・会話窓を追加。ドット絵版と切り替えられる（[見本](docs/plans/archive/medieval-town/index.html#a)・[比較](docs/plans/archive/smooth-town.md)）
+- 2026-12-29 水車の村を現代風にした3案を作成（桜の住宅街・水辺のカフェ通り・森の図書館公園。[見本](docs/plans/archive/medieval-town/index.html#homes)・[比較](docs/plans/archive/modern-mill.md)）
+- 2026-12-29 「エッセイの街」の[画面資料](docs/plans/archive/essay-town/screens.html)を現代版 B「水辺のカフェ通り」に改訂。10 画面、住人 8 人、家具 24 種類、最大構成の家を掲載（[plan](docs/plans/archive/cafe-screens.md)）。
+- 2026-12-29 [01 街](docs/plans/archive/essay-town/screens.html#s1)と[街の操作見本](docs/plans/archive/medieval-town/index.html#cafe)に完成した家 4 軒と建てかけの家 1 軒を並べ、家を選んで本文を読む・続きを書く操作を追加（[plan](docs/plans/archive/town-houses.md)）。
+- 2026-12-29 [エッセイの街の画面資料](docs/plans/archive/essay-town/screens.html#s1)と操作見本で住人の家を描き直した。店だけに縞の日よけを残し、住宅にはカーテンのある窓と庭の小物を追加（[plan](docs/plans/archive/residential-houses.md)）。
+- 2026-12-29 [住宅が並ぶ街](docs/plans/archive/essay-town/cafe/app-town.jpg)をアプリに反映。保存した家を 5 軒ずつ並べ、建築中の部屋や引っ越し先も「水辺のカフェ通り」に合わせた（[plan](docs/plans/archive/cafe-app.md)）。
+- 2026-12-29 住宅の街を g3plus に反映。配信ファイルの一致とログイン制限を確認（[plan](docs/plans/archive/deploy-town.md)）。
+- 2026-12-29 街の画面の下に、待っている 3 人のカードを並べて出す（選んだ 1 人だけの会話窓をやめ、どのカードからも建てられる。「また今度」はその場所の人だけを入れ替える。[画面資料](docs/plans/archive/essay-town/screens.html#s1)も更新し、g3plus に反映。[plan](docs/plans/archive/town-three-residents.md)）
