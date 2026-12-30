@@ -834,22 +834,31 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .tw-plaza .tw-person { position: absolute; bottom: 0; height: 100%; left: 50%; translate: -50%; filter: drop-shadow(0 6px 3px #51230d66); }
 .tw-plaza button::before { content: "•••"; position: absolute; bottom: 102%; left: 50%; translate: -50%; background: var(--tw-paper); color: #4a2a20; font: bold 1.35cqw/1.4 Arial; width: 2.1em; border-radius: 1em; box-shadow: 0 3px 8px #46230038; }
 .tw-plaza button::after { content: ""; position: absolute; bottom: 99%; left: 50%; translate: -50%; border: .55cqw solid transparent; border-top-color: var(--tw-paper); border-bottom: none; }
-.tw-plaza button:is([aria-pressed=true],:hover,:focus-visible)::before { background: #fff9e9; width: 2.9cqw; height: 2.3cqw; content: ""; clip-path: polygon(0 0,100% 0,50% 100%); border-radius: 5px; }
-.tw-plaza button:is([aria-pressed=true],:hover,:focus-visible)::after { bottom: calc(102% + .52cqw); border-width: 1.05cqw; border-top: 1.45cqw solid #ffac41; border-bottom: none; }
-.tw-visitors { position: absolute; bottom: 2.6%; left: 5%; right: 5%; max-height: 24%; overflow: auto; border-radius: 24px; background: var(--tw-paper); box-shadow: 0 6px 22px #43251747; outline: 1px solid #d68c5380; outline-offset: -8px; }
-.tw-visitors article { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 2cqw; padding: 1.35cqw 2.6cqw; }
-.tw-visitors article > div { display: grid; grid-template-columns: 1fr auto; column-gap: 1em; align-items: center; }
-.tw-visitors h2 { font-size: 1.5cqw; width: max-content; padding-left: .7em; line-height: 1.75; border-radius: 12px; background: #ffda91; }
-.tw-visitors h2 small { display: inline-block; vertical-align: top; padding-left: 1em; margin-left: .9em; background: var(--tw-paper); font-size: 1.12cqw; line-height: 2.38; color: var(--tw-soft); }
+.tw-plaza button:is(.on,:hover,:focus-visible)::before { background: #fff9e9; width: 2.9cqw; height: 2.3cqw; content: ""; clip-path: polygon(0 0,100% 0,50% 100%); border-radius: 5px; }
+.tw-plaza button:is(.on,:hover,:focus-visible)::after { bottom: calc(102% + .52cqw); border-width: 1.05cqw; border-top: 1.45cqw solid #ffac41; border-bottom: none; }
+/* 待っている 3 人のカード。広場の足元より下に収まるよう、幅と高さの小さい方に合わせて縮める。 */
+.tw-visitors { --u: min(1cqw,max(10.9px,1.78vh - 1px)); position: absolute; inset: auto 2% 1.6%; display: flex; justify-content: center; align-items: end; gap: 1.25cqw; }
+.tw-visitors > * { flex: 0 0 calc((100% - 2.5cqw) / 3); min-width: 0; border-radius: calc(1.9*var(--u)); background: var(--tw-paper); box-shadow: 0 6px 22px #43251747; outline: 1px solid #d68c5380; outline-offset: -7px; }
+.tw-visitors article {
+  display: grid; grid-template: "face who who later" minmax(calc(4.4*var(--u)),auto) "q q q q" minmax(calc(3.9*var(--u)),auto) "ja ja go go" minmax(calc(3.3*var(--u)),auto) "err err err err" auto / auto 1fr auto auto;
+  align-items: center; gap: calc(.5*var(--u)) calc(.95*var(--u)); padding: calc(.95*var(--u)) calc(1.4*var(--u));
+}
+.tw-visitors article.on { outline: 3px solid #ffac41; outline-offset: -3px; }
+.tw-visitors .tw-face { grid-area: face; width: calc(4.4*var(--u)); }
+.tw-visitors h2 { grid-area: who; display: grid; justify-items: start; gap: calc(.2*var(--u)); line-height: 1.3; }
+.tw-visitors h2 b { padding: 0 .7em; border-radius: 10px; background: #ffda91; font-size: calc(1.4*var(--u)); }
+.tw-visitors h2 small { font-size: max(12px,calc(1.05*var(--u))); font-weight: 500; line-height: 1.25; color: var(--tw-soft); }
+.tw-visitors .tw-q { grid-area: q; font: 700 calc(1.64*var(--u))/1.18 var(--serif); overflow-wrap: anywhere; text-wrap: balance; }
+.tw-visitors .long .tw-q { font-size: calc(1.36*var(--u)); }
+.tw-visitors .tw-ja { grid-area: ja; font-size: max(12px,calc(1.1*var(--u))); line-height: 1.4; text-wrap: balance; }
+.tw-visitors article :is(.tw-go,.tw-link) { display: flex; justify-content: center; align-items: center; gap: .4em; font: 700 max(13px,calc(1.25*var(--u)))/1.1 var(--sans); text-decoration: none; }
+.tw-visitors article .tw-go { grid-area: go; align-self: stretch; padding: 0 1.1em 0 .9em; border-radius: calc(1.25*var(--u)); }
+.tw-visitors article .tw-link { grid-area: later; padding: .7em 1em; border-radius: calc(1*var(--u)); background: #f7e7ce; font-size: max(12px,calc(1.1*var(--u))); }
+.tw-visitors article .tw-link:hover { background: #efdbb9; }
+.tw-visitors .error { grid-area: err; font-size: 13px; }
 .tw-face { display: block; border: 3px solid white; border-radius: 24%; overflow: hidden; background: #32847d; rotate: -3deg; box-shadow: var(--tw-shadow); width: 9cqw; aspect-ratio: 1; }
 .tw-face .tw-person { width: 190%; margin-left: -45%; }
-.tw-visitors .tw-q { font: 700 clamp(22px,2.14cqw,38px)/1.2 var(--serif); overflow-wrap: anywhere; margin: .2em 0; }
 .tw-ja { color: var(--tw-soft); font-size: 14px; }
-.tw-visitors .tw-ja { font-size: 1.3cqw; }
-.tw-actions { grid-area: 1 / 2 / 4 / 3; display: grid; gap: .65cqw; width: 16cqw; }
-.tw-actions :is(.tw-link,.tw-go) { display: flex; justify-content: center; align-items: center; gap: .5em; border-radius: 19px; height: 3.9cqw; font: 700 1.3cqw/1.1 var(--sans); text-decoration: none; }
-.tw-actions .tw-link { background: #f7e7ce; }
-.tw-actions .tw-link:hover { background: #efdbb9; }
 .tw .tw-note { padding: 2rem; text-align: center; font-size: 17px; }
 .tw-modal { width: 600px; padding: 32px; border-radius: 24px; border: 0; background: var(--tw-paper); color: var(--tw-ink); }
 .tw-modal::backdrop { background: #25130e80; }

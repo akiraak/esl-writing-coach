@@ -10,9 +10,22 @@ import {
 export const WAITING_SHOWN = 3
 export const LOTS_PER_STREET = 5
 
-/** 保存順で受け取り、最初の通りには最近の家を並べる。 */
-export function streetsOf(houses: readonly House[]) {
-  const waiting = houses.filter(isWaiting).slice(0, WAITING_SHOWN)
+/**
+ * 広場に出す 3 人。前から居る人（`seated` = 左からの家の番号）は場所を動かさず、
+ * 帰った人の場所に次の人を入れる。足りなければ左に詰める。
+ */
+function seatsOf(houses: readonly House[], seated: readonly number[]): House[] {
+  const waiting = houses.filter(isWaiting)
+  const stay = seated.map((id) => waiting.find((house) => house.id === id))
+  const next = waiting.filter((house) => !seated.includes(house.id))
+  return Array.from({ length: WAITING_SHOWN }, (_, i) => stay[i] ?? next.shift()).filter(
+    (house) => house !== undefined,
+  )
+}
+
+/** 保存順で受け取り、最初の通りには最近の家を並べる。`seated` は今、広場に出ている人。 */
+export function streetsOf(houses: readonly House[], seated: readonly number[] = []) {
+  const waiting = seatsOf(houses, seated)
   const started = houses.filter((house) => !isWaiting(house))
   const streets: House[][] = []
   for (let end = started.length; end > 0; end -= LOTS_PER_STREET) {

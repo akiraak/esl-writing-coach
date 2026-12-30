@@ -20,6 +20,10 @@ import { home, icon, person } from './town-art.js'
 /** エッセイの街（`docs/plans/archive/essay-town.md`）: 建てた家と、お題を持って待っている住人。 */
 
 const MAX_TOPIC = 300
+/** これより長いお題は、カードに 2 行で収まるように字を小さくする。 */
+const LONG_TOPIC = 60
+
+const note = (...body: (Node | string)[]) => h('p', { class: 'tw-note' }, ...body)
 
 function lot(house: House) {
   const m = t().town
@@ -45,16 +49,12 @@ export function renderTown(app: HTMLElement): View {
   let alive = true
   let request = 0
   let page = 0
-  let selected = 0
+  let seated: number[] = []
   const street = h('div', { class: 'tw-street' })
   const nav = h('nav', { class: 'tw-streets', 'aria-label': m.street })
   const stats = h('span')
   const plaza = h('div', { class: 'tw-plaza' })
-  const visitors = h(
-    'div',
-    { class: 'tw-visitors', 'aria-live': 'polite' },
-    h('p', { class: 'tw-note' }, t().loading),
-  )
+  const visitors = h('div', { class: 'tw-visitors', 'aria-live': 'polite' }, note(t().loading))
   const own = ownForm()
   const map = h(
     'div',
@@ -78,7 +78,8 @@ export function renderTown(app: HTMLElement): View {
     h('main', { class: 'tw tw-map' }, map),
   )
 
-  function visitor(house: House): HTMLElement {
+  /** 待っている 1 人のカードと、広場の絵。片方に重ねるともう片方も目立つ。 */
+  function visitor(house: House): { card: HTMLElement; stand: HTMLElement } {
     const { question, ja, resident } = house.topic
     const message = h('p', { class: 'error' })
     const later = h('button', { class: 'tw-link', type: 'button' }, m.later)
@@ -92,34 +93,49 @@ export function renderTown(app: HTMLElement): View {
         replace(message, m.failed(errorText(e)))
       }
     })
-    return h(
-      'article',
-      {},
-      face(resident),
-      h(
-        'div',
-        {},
-        h('h2', {}, residentName(resident), h('small', {}, residentLife(resident))),
-        h('p', { class: 'tw-q', lang: 'en' }, question),
-        h('p', { class: 'tw-ja', lang: 'ja' }, ja),
-        h(
-          'div',
-          { class: 'tw-actions' },
-          h(
-            'a',
-            { class: 'tw-go', href: routeHash({ name: 'house', id: house.id }) },
-            icon('cottage'),
-            m.build,
-          ),
-          later,
-        ),
-        message,
-      ),
+    const build = h(
+      'a',
+      { class: 'tw-go', href: routeHash({ name: 'house', id: house.id }) },
+      icon('cottage'),
+      m.build,
     )
+    const name = residentName(resident)
+    const card = h(
+      'article',
+      { 'aria-label': name, class: question.length > LONG_TOPIC && 'long' },
+      face(resident),
+      h('h2', {}, h('b', {}, name), h('small', {}, residentLife(resident))),
+      later,
+      h('p', { class: 'tw-q', lang: 'en' }, question),
+      h('p', { class: 'tw-ja', lang: 'ja' }, ja),
+      build,
+      message,
+    )
+    const stand = h(
+      'button',
+      {
+        type: 'button',
+        title: name,
+        'aria-label': `${name} · ${question}`,
+        onclick: () => build.focus(),
+      },
+      person(resident),
+    )
+    const mark = (on: boolean) => {
+      for (const el of [card, stand]) el.classList.toggle('on', on)
+    }
+    for (const el of [card, stand]) {
+      el.addEventListener('mouseenter', () => mark(true))
+      el.addEventListener('mouseleave', () => mark(false))
+      el.addEventListener('focusin', () => mark(true))
+      el.addEventListener('focusout', () => mark(false))
+    }
+    return { card, stand }
   }
 
   function draw(state: TownState): void {
-    const { waiting, streets, completed } = streetsOf(state.houses)
+    const { waiting, streets, completed } = streetsOf(state.houses, seated)
+    seated = waiting.map((house) => house.id)
     replace(
       stats,
       icon('cottage'),
@@ -166,36 +182,12 @@ export function renderTown(app: HTMLElement): View {
       } else replace(nav)
     }
     drawStreet()
-    const choose = (i: number) => {
-      const house = waiting[i]
-      if (!house) return
-      selected = i
-      Array.from(plaza.children).forEach((el, j) => {
-        el.setAttribute('aria-pressed', String(i === j))
-      })
-      replace(visitors, visitor(house))
-    }
-    replace(
-      plaza,
-      ...waiting.map(({ topic }, i) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            title: residentName(topic.resident),
-            'aria-label': `${residentName(topic.resident)} · ${topic.question}`,
-            onclick: () => choose(i),
-          },
-          person(topic.resident),
-        ),
-      ),
-    )
-    if (waiting.length) choose(Math.min(selected, waiting.length - 1))
-    else
-      replace(
-        visitors,
-        h('p', { class: 'tw-note' }, state.aiConfigured ? working(m.waiting) : m.noAi),
-      )
+    const guests = waiting.map(visitor)
+    replace(plaza, ...guests.map(({ stand }) => stand))
+    replace(visitors, ...guests.map(({ card }) => card))
+    if (waiting.length === WAITING_SHOWN) return
+    if (state.aiConfigured) visitors.append(note(working(m.waiting)))
+    else if (waiting.length === 0) visitors.append(note(m.noAi))
   }
 
   async function load(): Promise<void> {
@@ -210,10 +202,11 @@ export function renderTown(app: HTMLElement): View {
       const stocked = await stockTown()
       if (alive && current === request && refill) draw(stocked)
     } catch (e) {
-      if (!alive || current !== request || state.houses.some(isWaiting)) return
+      if (!alive || current !== request || !refill) return
       const retry = h('button', { class: 'tw-go', type: 'button' }, m.retry)
       retry.addEventListener('click', () => start())
-      replace(visitors, h('p', { class: 'tw-note' }, m.waitingFailed(errorText(e)), ' ', retry))
+      visitors.querySelector('.tw-note')?.remove()
+      visitors.append(note(m.waitingFailed(errorText(e)), ' ', retry))
     }
   }
 

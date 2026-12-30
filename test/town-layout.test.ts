@@ -27,6 +27,17 @@ describe('街と広場', () => {
     })
   })
 
+  it('「また今度」の人の場所にだけ次の人が入り、ほかの 2 人は動かない', () => {
+    const ids = (houses: House[], seated: number[]) =>
+      streetsOf(houses, seated).waiting.map((h) => h.id)
+    const waiting = (...list: number[]) => list.map((id) => house(id, 'ai'))
+    assert.deepEqual(ids(waiting(2, 3, 4, 5), [1, 2, 3]), [4, 2, 3])
+    assert.deepEqual(ids(waiting(2, 3, 4, 5), [4, 2, 3]), [4, 2, 3])
+    assert.deepEqual(ids(waiting(1, 3), [1, 2, 3]), [1, 3])
+    assert.deepEqual(ids(waiting(1, 3, 6, 7), [1, 3]), [1, 3, 6])
+    assert.deepEqual(ids(waiting(8), [1, 2, 3]), [8])
+  })
+
   it('自分のお題と大きさを選んだ家は通りに並べる', () => {
     const started = house(1, 'ai')
     started.records.push({ type: 'size', size: 'two', at: '' })
