@@ -1,5 +1,6 @@
 import { type Assignment, isMultiParagraph } from '../../shared/assignment.js'
 import { checkOutline } from '../../shared/outline-checks.js'
+import { addIdea, type IdeaToAdd } from '../../shared/outline-ideas.js'
 import { outlinePrompt } from '../../shared/outline-prompts.js'
 import { MARKS, ROLE_MARK } from '../../shared/outline-roles.js'
 import { h, replace } from '../dom.js'
@@ -26,8 +27,17 @@ export interface OutlineViewOptions {
   assignment: Assignment
 }
 
-/** 描いて、片付けの関数を返す（段階を移る・画面を離れるときに呼ぶ）。 */
-export function renderOutlineView(container: HTMLElement, options: OutlineViewOptions): () => void {
+export interface OutlineView {
+  /** AI の理由・例の候補をマップに足す（右ペインの「マップに足す」。Ctrl+Z で戻せる）。 */
+  addIdea(idea: IdeaToAdd): void
+  /** 片付け（段階を移る・画面を離れるときに呼ぶ）。 */
+  destroy(): void
+}
+
+export function renderOutlineView(
+  container: HTMLElement,
+  options: OutlineViewOptions,
+): OutlineView {
   const host = h('div', { class: 'map-host' })
   // 型のチェック（AI なし。マップを直すたびに更新する）
   const m = t().outline
@@ -119,5 +129,10 @@ export function renderOutlineView(container: HTMLElement, options: OutlineViewOp
     },
     onSelect: ({ text, line }) => renderPrompt(text, line),
   })
-  return () => map.destroy()
+  return {
+    addIdea(idea) {
+      map.edit((text, selected) => addIdea(text, selected, idea, multi))
+    },
+    destroy: () => map.destroy(),
+  }
 }

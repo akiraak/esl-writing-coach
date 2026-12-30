@@ -24,7 +24,7 @@ import { errorBox, header, STAGE_LANG, stageLabel } from '../ui.js'
 import type { View } from '../view.js'
 import { renderAssignmentView } from './assignment.js'
 import { renderDraftView } from './draft.js'
-import { renderOutlineView } from './outline.js'
+import { type OutlineView, renderOutlineView } from './outline.js'
 
 /**
  * 編集画面（3 ペイン）。左 = 段階のタイル、中央 = 選んだ段階の編集欄、右 = AI（今の段階で使うものを上に。STEP 3 は「AI / 翻訳 / 採点」のタブ。`ai-pane.ts`）。
@@ -92,9 +92,12 @@ export function renderEdit(
   let closed = false
   /** 中央の段階の画面の片付け（マップのリスナを外す・打ちかけの名前を確定する）。 */
   let cleanupBody: (() => void) | null = null
+  /** 開いているアウトラインの画面（STEP 2 のときだけ）。 */
+  let outlineView: OutlineView | null = null
   const clearBody = () => {
     cleanupBody?.()
     cleanupBody = null
+    outlineView = null
   }
 
   const crumbTheme = h('b', {}, id)
@@ -159,6 +162,8 @@ export function renderEdit(
       if (stage === 'assignment') renderBody()
     },
     outline: () => editors?.outline.text ?? '',
+    canAddIdea: () => outlineView !== null,
+    addIdea: (idea) => outlineView?.addIdea(idea),
   })
 
   const tiles = {} as Record<Stage, Tile>
@@ -304,11 +309,13 @@ export function renderEdit(
     if (stage === 'assignment') {
       renderAssignmentView(body, { text: editor.text, editor, onThemeChange: setTheme })
     } else if (stage === 'outline') {
-      cleanupBody = renderOutlineView(body, {
+      const view = renderOutlineView(body, {
         id,
         editor,
         assignment: parseAssignment(editors.assignment.text),
       })
+      outlineView = view
+      cleanupBody = view.destroy
     } else {
       cleanupBody = renderDraftView(body, {
         id,
@@ -319,6 +326,8 @@ export function renderEdit(
         exportButton: () => exportButton(t().edit.exportNext, 'btn pri next-step'),
       })
     }
+    // 理由・例の候補の「マップに足す」は、マップを開いているときだけ出す
+    ideasPanel.sync()
   }
 
   /** 段階を選ぶ（中央だけを描き直す）。 */

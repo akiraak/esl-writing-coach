@@ -8,6 +8,7 @@ import {
   type SavedOutlineReview,
   type SavedThemes,
 } from '../shared/ideas.js'
+import { hasIdea, type IdeaToAdd } from '../shared/outline-ideas.js'
 import { type AiCard, cardFrame, whenLabels } from './ai-pane.js'
 import { createQuestionBox } from './ai-questions.js'
 import { readAiResults, reviewOutline, suggestIdeas, suggestThemes } from './api.js'
@@ -20,8 +21,8 @@ import { errorText, formatDate, formatTime, working } from './ui.js'
  * 並べ方は `ai-pane.ts`（今の段階で使うものを上に、ほかは畳む）。
  *
  * - **テーマの候補**: 分野・キーワード（任意）から、英語の問いと日本語訳。「課題のテーマにする」を押したときだけテーマを書き換える
- * - **理由・例の候補**: 課題のテーマ（手元の最新）から、賛成・反対それぞれの理由と例（日本語）。**見るだけ**
- *   （書き足す先のメモをなくした。見ながら自分でアウトラインに足す。`docs/plans/archive/ideas-outline.md`）
+ * - **理由・例の候補**: 課題のテーマ（手元の最新）から、賛成・反対それぞれの理由と例（日本語）。
+ *   マップを開いているとき（STEP 2）だけ、理由ごとの「マップに足す」でアウトラインに入る（`docs/plans/archive/add-ideas-to-map.md`）
  * - **アウトラインの指摘**: 課題のテーマと条件・アウトラインから、構成の問題を日本語のヒントで（直した項目は出さない）
  * - どれもボタンを押したときだけ呼ぶ。**結果はサーバがパラグラフごとに DB に保存する**ので、画面を移っても・開き直しても残る
  *   （開いたら `readAiResults` で描き直す。`docs/plans/archive/sqlite-storage.md`）。出したときの入力と今が違えば知らせる
@@ -39,6 +40,10 @@ export interface IdeasPanelOptions {
   setTheme(theme: string): void
   /** 手元の最新のアウトライン。 */
   outline(): string
+  /** マップを開いていて、候補を足せるか。 */
+  canAddIdea(): boolean
+  /** 理由とその例をマップに足す。 */
+  addIdea(idea: IdeaToAdd): void
 }
 
 export interface IdeasPanel {
@@ -189,8 +194,17 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
     ideasSummary,
     ideasList,
   )
+  /** 理由ごとの「マップに足す」（マップを開いていなければ出さず、もうマップにあれば押せなくする）。 */
+  let addButtons: { reason: string; button: HTMLButtonElement }[] = []
+  const addButton = (idea: IdeaToAdd) => {
+    const button = h('button', { class: 'btn ai-use', type: 'button', lang: getLang() }, m.addToMap)
+    button.addEventListener('click', () => options.addIdea(idea))
+    addButtons.push({ reason: idea.reason, button })
+    return button
+  }
   const ideas = section<SavedIdeas>('ideas', m.ideasButton, m.thinking, (saved) => {
     const sides = saved.ideas.sides
+    addButtons = []
     replace(
       ideasSummary,
       m.ideasSummaryCount(
@@ -221,6 +235,8 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
               reason.examples.length === 0
                 ? null
                 : h('ul', {}, ...reason.examples.map((example) => h('li', {}, example))),
+              // 意見が無ければテーマを中心にする（空のマップに足すとき）
+              addButton({ ...reason, opinion: side.opinion || saved.theme }),
             ),
           ),
         ),
@@ -298,6 +314,13 @@ export function createIdeasPanel(options: IdeasPanelOptions): IdeasPanel {
     ideas.setStale(ideasOld)
 
     const outline = options.outline()
+    const canAdd = options.canAddIdea()
+    for (const { reason, button } of addButtons) {
+      const added = canAdd && hasIdea(outline, reason)
+      button.hidden = !canAdd
+      button.disabled = added
+      replace(button, added ? m.onMap : m.addToMap)
+    }
     const emptyOutline = outline.trim() === ''
     replace(reviewNote, emptyOutline ? m.noOutline : m.reviewDesc)
     review.setDisabled(emptyOutline)

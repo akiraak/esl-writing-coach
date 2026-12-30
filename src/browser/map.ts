@@ -73,6 +73,11 @@ export interface MapOptions {
 }
 
 export interface MapHandle {
+  /**
+   * 図の外からの書き換え（AI の候補を足すなど）。図の操作と同じく 1 手として積み、Ctrl+Z で戻せる。
+   * `make` は今の本文と選んでいる行から書き換えを作る。打ちかけの名前は先に確定する。変わらなければ false。
+   */
+  edit(make: (text: string, selected: number) => OutlineEdit | null): boolean
   destroy(): void
 }
 
@@ -1026,6 +1031,24 @@ export function mountMap(host: HTMLElement, options: MapOptions): MapHandle {
   else scroller.focus({ preventScroll: true })
 
   return {
+    edit(make) {
+      if (destroyed) return false
+      if (draft !== null) closeDraft(true, false)
+      if (!commit(make(text, selected))) return false
+      // 畳んだ項目の中に入ったら開く（足したものが見えるように）
+      let opened = false
+      let parent = parentOf(outline, selected)
+      while (parent !== null) {
+        opened = collapsed.delete(parent.line) || opened
+        parent = parentOf(outline, parent.line)
+      }
+      if (opened) {
+        render()
+        reveal(selected)
+      }
+      scroller.focus({ preventScroll: true })
+      return true
+    },
     destroy() {
       if (destroyed) return
       // 打ちかけの名前は確定して渡す（段階を移る前に保存に乗るように）

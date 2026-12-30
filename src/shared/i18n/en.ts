@@ -387,8 +387,10 @@ export const en: Messages = {
     noTheme: 'Enter the assignment topic to use this.',
     ideasStale: 'These were suggested before you changed the topic or requirements.',
     ideasDesc:
-      'Reasons and examples for and against (in Japanese). For reference only: add useful ones to your outline in your own words.',
+      'Reasons and examples for and against (in Japanese). In STEP 2, “Add to map” puts one in as a note. Put it in your own words and give it a role.',
     ideasSends: 'topic, requirements',
+    addToMap: 'Add to map',
+    onMap: 'On the map',
     reviewButton: 'Review my outline',
     reviewing: 'Reviewing…',
     noFindings: 'No major issues.',
