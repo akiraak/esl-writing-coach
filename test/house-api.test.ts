@@ -179,6 +179,31 @@ describe('街の API', () => {
     assert.equal((await call('DELETE', `/${await start()}`)).error, 'already_written')
   })
 
+  it('建て始めた家を消すと、どこにも出ない', async () => {
+    const id = await start()
+    const other = await start()
+    assert.equal((await call('DELETE', `/${id}/delete`)).status, 405)
+    assert.equal((await call('POST', `/${id}/delete`)).status, 204)
+    assert.deepEqual(
+      ((await call('GET')).json['houses'] as House[]).map((house) => house.id),
+      [other],
+    )
+    assert.equal((await turn(id, 'opinion', null, 1)).status, 404)
+    assert.equal((await call('POST', `/${id}/delete`)).status, 404)
+  })
+
+  it('返事を待つ間に消した家には、返事を残さない', async () => {
+    const id = await start()
+    ai = {
+      async replyHouse(input) {
+        store.deleteHouse(id)
+        return replyHouse(input)
+      },
+    }
+    assert.equal((await turn(id, 'opinion', null, 1)).error, 'text_changed')
+    assert.deepEqual((await call('GET')).json['houses'], [])
+  })
+
   it('形の違うものは 400', async () => {
     const id = await start()
     assert.equal((await call('PUT', `/${id}/size`, { size: 'ten' })).error, 'bad_size')

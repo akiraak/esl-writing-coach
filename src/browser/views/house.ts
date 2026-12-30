@@ -15,6 +15,7 @@ import {
   type HouseSize,
   type HouseState,
   type HouseWriting,
+  isWaiting,
   nextFinishing,
   paragraphCount,
   partOf,
@@ -29,6 +30,7 @@ import {
 import { routeHash } from '../../shared/route.js'
 import { diffWords } from '../../shared/word-diff.js'
 import {
+  deleteHouse,
   moveIn,
   readTown,
   removePart,
@@ -96,16 +98,24 @@ function storeDraft(id: number, draft: Draft | null): void {
 export function renderHouse(app: HTMLElement, id: number): View {
   let alive = true
   const main = h('main', { class: 'tw' }, h('p', { class: 'boot' }, t().loading))
+  const remove = h(
+    'button',
+    { class: 'tw-bar-link', type: 'button', hidden: true },
+    t().town.deleteHouse,
+  )
   replace(
     app,
-    header([
-      h(
-        'span',
-        { class: 'crumb' },
-        '／ ',
-        h('a', { href: routeHash({ name: 'town' }) }, t().header.town),
-      ),
-    ]),
+    header(
+      [
+        h(
+          'span',
+          { class: 'crumb' },
+          '／ ',
+          h('a', { href: routeHash({ name: 'town' }) }, t().header.town),
+        ),
+      ],
+      [remove],
+    ),
     main,
   )
   readTown().then(
@@ -114,7 +124,8 @@ export function renderHouse(app: HTMLElement, id: number): View {
       const house = houses.find((x) => x.id === id)
       if (house !== undefined) {
         const first = !houses.some((x) => x.finishedAt !== null)
-        createHouse(main, house, first, () => alive)
+        remove.addEventListener('click', () => confirmDelete(app, house, () => alive))
+        createHouse(main, remove, house, first, () => alive)
         return
       }
       replace(
@@ -140,8 +151,43 @@ export function renderHouse(app: HTMLElement, id: number): View {
   }
 }
 
+/** 家を消す前に確かめる。描き直される `main` の外に置き、返事が届いても窓は閉じない。 */
+function confirmDelete(app: HTMLElement, { id, topic }: House, isAlive: () => boolean): void {
+  const m = t().town
+  const message = h('p', { class: 'error', role: 'alert' })
+  const cancel = h('button', { class: 'tw-go', type: 'button' }, m.cancel)
+  const ok = h('button', { class: 'tw-link', type: 'button' }, m.deleteOk)
+  const dialog = h(
+    'dialog',
+    { class: 'tw tw-modal tw-delete', 'aria-labelledby': 'tw-delete' },
+    h('h2', { id: 'tw-delete' }, m.deleteConfirm),
+    h('div', {}, face(topic.resident), h('b', {}, residentName(topic.resident))),
+    h('p', { class: 'tw-q' }, topic.question),
+    h('p', { class: 'tw-ja' }, m.deleteNote),
+    message,
+    h('div', { class: 'tw-foot' }, ok, cancel),
+  )
+  cancel.addEventListener('click', () => dialog.close())
+  dialog.addEventListener('close', () => dialog.remove())
+  ok.addEventListener('click', async () => {
+    ok.disabled = true
+    try {
+      await deleteHouse(id)
+      storeDraft(id, null)
+      if (isAlive()) location.hash = routeHash({ name: 'town' })
+    } catch (e) {
+      ok.disabled = false
+      replace(message, m.failed(errorText(e)))
+    }
+  })
+  app.append(dialog)
+  dialog.showModal()
+  cancel.focus()
+}
+
 function createHouse(
   main: HTMLElement,
+  remove: HTMLElement,
   initial: House,
   firstHouse: boolean,
   isAlive: () => boolean,
@@ -844,6 +890,8 @@ function createHouse(
   }
 
   function draw(): void {
+    // まだ始めていない住人のお題は、街の「また今度」で飛ばす。
+    remove.hidden = isWaiting(house)
     const phase = phaseOf(state)
     if (phase === 'done') {
       replace(main, donePage())

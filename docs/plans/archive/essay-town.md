@@ -183,6 +183,7 @@
 | `POST /api/houses/:id/guess` | `{ target, text }`。予想の質問を残す（空なら飛ばす。AI は呼ばない） |
 | `POST /api/houses/:id/finish` | 言い返しをもらい、つなぎを整える |
 | `POST /api/houses/:id/move-in` | 「そのとおり」で引っ越し（AI は呼ばない。言い返しをもらえなかったときも引っ越せる） |
+| `POST /api/houses/:id/delete` | 建て始めた家も消す（`skipped_at` の印を付けて隠すだけ。2026-12-30。[plan](delete-house.md)） |
 | `DELETE /api/houses/:id` | まだ書いていないお題を飛ばす（書いたものは 409 `already_written`） |
 
 ## デザイン

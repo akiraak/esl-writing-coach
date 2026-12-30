@@ -43,6 +43,7 @@ import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
  * | `DELETE /api/houses/:id/turns/:n` | 家具・明かりを取り外す |
  * | `POST /api/houses/:id/finish` | 住人の言い返しをもらい、つなぎを整える |
  * | `POST /api/houses/:id/move-in` | 引っ越し |
+ * | `POST /api/houses/:id/delete` | 建て始めた家も消す（印を付けて隠すだけ） |
  *
  * 1 軒を変えるものは、どれも `{ house }` を返す。決まりに合わない 409 `not_allowed`、待つ間に家が変わった 409 `text_changed`。
  */
@@ -50,7 +51,7 @@ import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
 const MAX_TEXT = 600
 const MAX_TOPIC = 300
 
-const HOUSE = /^\/api\/houses\/(\d{1,9})(?:\/(size|guess|turns|finish|move-in))?$/
+const HOUSE = /^\/api\/houses\/(\d{1,9})(?:\/(size|guess|turns|finish|move-in|delete))?$/
 const TURN = /^\/api\/houses\/(\d{1,9})\/turns\/(\d{1,4})$/
 
 const stocking = new WeakMap<ParagraphStore, Promise<void>>()
@@ -251,7 +252,12 @@ export async function handleHouseApi(
   if (req.method !== (action === 'size' ? 'PUT' : 'POST')) throw wrongMethod()
   const body = await readJson(req)
   if (action === 'turns') sendJson(res, 200, { house: await write(id, body, options) })
-  else if (action === 'finish') sendJson(res, 200, { house: await retell(id, options) })
+  else if (action === 'delete') {
+    requireHouse(store, id)
+    store.deleteHouse(id)
+    log.info(`街の家を削除: ${id}`)
+    res.writeHead(204, { 'cache-control': 'no-store' }).end()
+  } else if (action === 'finish') sendJson(res, 200, { house: await retell(id, options) })
   else {
     const house = change(id, options, (state) => {
       if (action === 'size') {

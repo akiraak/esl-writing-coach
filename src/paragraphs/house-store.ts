@@ -41,6 +41,8 @@ export interface HouseStore {
   appendHouseRecord(id: number, known: number, record: HouseRecord): boolean
   /** まだ始めていないお題を飛ばす（始めていれば false）。 */
   skipHouse(id: number): boolean
+  /** 建て始めた家も消す（同じ印を付けて隠すだけ。戻すときは `skipped_at` を NULL にする）。無ければ false。 */
+  deleteHouse(id: number): boolean
 }
 
 function toHouse(row: HouseRow): House | null {
@@ -75,6 +77,7 @@ export function createHouseStore(db: DatabaseSync, now: () => string): HouseStor
     `UPDATE houses SET skipped_at = ?
      WHERE id = ? AND skipped_at IS NULL AND written_at IS NULL AND records_json = '[]'`,
   )
+  const hide = db.prepare('UPDATE houses SET skipped_at = ? WHERE id = ? AND skipped_at IS NULL')
   const readHouse = (id: number): House | null => {
     const row = selectOne.get(id) as unknown as HouseRow | undefined
     return row === undefined ? null : toHouse(row)
@@ -111,5 +114,6 @@ export function createHouseStore(db: DatabaseSync, now: () => string): HouseStor
         return true
       }),
     skipHouse: (id) => Number(skip.run(now(), id).changes) > 0,
+    deleteHouse: (id) => Number(hide.run(now(), id).changes) > 0,
   }
 }

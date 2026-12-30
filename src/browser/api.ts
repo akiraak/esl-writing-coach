@@ -258,6 +258,9 @@ export const addOwnHouse = (topic: string, resident: Resident) =>
 
 export const skipHouse = (id: number) => request<void>('DELETE', housePath(id))
 
+/** 建て始めた家を消す。 */
+export const deleteHouse = (id: number) => request<void>('POST', housePath(id, '/delete'), {})
+
 export const resizeHouse = (id: number, size: HouseSize) =>
   houseRequest('PUT', housePath(id, '/size'), { size })
 

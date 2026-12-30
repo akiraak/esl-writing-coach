@@ -65,3 +65,4 @@
 - 2026-12-29 [住宅が並ぶ街](docs/plans/archive/essay-town/cafe/app-town.jpg)をアプリに反映。保存した家を 5 軒ずつ並べ、建築中の部屋や引っ越し先も「水辺のカフェ通り」に合わせた（[plan](docs/plans/archive/cafe-app.md)）。
 - 2026-12-29 住宅の街を g3plus に反映。配信ファイルの一致とログイン制限を確認（[plan](docs/plans/archive/deploy-town.md)）。
 - 2026-12-29 街の画面の下に、待っている 3 人のカードを並べて出す（選んだ 1 人だけの会話窓をやめ、どのカードからも建てられる。「また今度」はその場所の人だけを入れ替える。[画面資料](docs/plans/archive/essay-town/screens.html#s1)も更新し、g3plus に反映。[plan](docs/plans/archive/town-three-residents.md)）
+- 2026-12-30 街の家を削除する（家の画面のヘッダの「この家を削除」。確認つきで、印を付けて隠すだけ。軒数と語数からも外れる。g3plus に反映。[plan](docs/plans/archive/delete-house.md)）
