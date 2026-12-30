@@ -697,7 +697,10 @@ export const ja = {
       but: 'でも…',
       answer: '言い返す',
     },
-    extraParagraph: '＋1 パラグラフ',
+    /** 質問カードの札。 */
+    newParagraph: '新しいパラグラフ',
+    newReason: '新しい理由',
+    otherSide: '反対の声',
     /** 順番の決まっている文の指示。 */
     steps: {
       opinion: '自分の意見を 1 文で',

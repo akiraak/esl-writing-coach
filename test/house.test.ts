@@ -17,6 +17,8 @@ import {
   type HouseRecord,
   type HouseSize,
   type HouseState,
+  handBoxes,
+  handCard,
   isLit,
   needsHouseTopics,
   nextFinishing,
@@ -30,6 +32,7 @@ import {
   reasonsOf,
   SIZE_RULE,
   slotsToAsk,
+  termOf,
   wordsWritten,
 } from '../src/shared/house.js'
 
@@ -105,6 +108,10 @@ function build(value: HouseSize, random: () => number, greedy: boolean) {
       assert.equal(new Set(hand.map((q) => q.card)).size, hand.length)
       assert.ok(hand.length <= HAND_SIZE)
       const own = placesFor(state, 'own')
+      checkBoxes(records, state, [
+        ...hand,
+        ...own.map((target) => questionFor(state, { card: 'own', target })),
+      ])
       if (canFinish(state) && (!greedy || hand.length + own.length === 0)) put('hook', null)
       else {
         assert.ok(hand.length > 0, `${value}: 行き止まり`)
@@ -121,6 +128,28 @@ function build(value: HouseSize, random: () => number, greedy: boolean) {
   }
   assert.equal(phaseOf(state), 'retell')
   return { records, state }
+}
+/** 箱の並びと点線が、答えを建てたときのエッセイのとおりか。 */
+function checkBoxes(records: HouseRecord[], state: HouseState, questions: HouseQuestion[]) {
+  const boxes = handBoxes(state, questions)
+  const cards = boxes.flatMap((b) => b.cards.map((c) => c.question))
+  assert.equal(cards.length, questions.length)
+  assert.deepEqual(new Set(cards), new Set(questions))
+  const paragraphs = essayOf(state).length
+  let last = -1
+  for (const box of boxes) {
+    for (const { question } of box.cards) {
+      const after = essayOf(readHouse([...records, write(question.card, question.target)]))
+      const paragraph = after.findIndex((p) => p.some((s) => s.id === records.length))
+      const sentence = after[paragraph]?.findIndex((s) => s.id === records.length) ?? -1
+      assert.equal(after.length, paragraphs + (box.head === null ? 1 : 0), question.card)
+      if (box.head !== null) assert.equal(after[paragraph]?.[0]?.id, box.head.id)
+      // 塀が無い今の家での順番（パラグラフ → 文）。後ろに入るものほど大きい
+      const place = (question.card === 'but' ? 99 : paragraph) * 100 + sentence
+      assert.ok(place >= last, `${question.card}: ${place} < ${last}`)
+      last = place
+    }
+  }
 }
 /** その質問の先が、まだ空の部屋か。 */
 const needs = (state: HouseState, q: HouseQuestion) => contentsOf(state, q.target).length === 0
@@ -229,6 +258,47 @@ describe('エッセイの街の決まり', () => {
     const second = dealHand(state, first, seeded(6))
     const key = (q: HouseQuestion) => `${q.card}:${q.target}`
     assert.ok(second.every((q) => !first.map(key).includes(key(q))))
+  })
+
+  it('手札はパラグラフごとの箱に入り、家具の続きと新しい部屋が分かる', () => {
+    const q = (card: HouseCard, target: number) => ({ card, target, en: '', ja: '' })
+    const state = readHouse(TWO.slice(0, 5))
+    const boxes = handBoxes(state, [q('but', 1), q('why', 1), q('who', 2), q('so', 4)])
+    assert.deepEqual(
+      boxes.map((b) => [b.head?.id ?? null, b.cards.map((c) => c.question.card)]),
+      [
+        [2, ['so', 'who']],
+        [null, ['why']],
+        [null, ['but']],
+      ],
+    )
+    assert.equal(handCard(state, q('so', 4)).under?.id, 4)
+    assert.equal(handCard(state, q('who', 2)).under, null)
+    assert.equal(handCard(state, q('why', 1)).reason, 1)
+    const fence = readHouse([...TWO, write('but', 1)])
+    assert.equal(handBoxes(fence, [q('answer', 8)])[0]?.head?.id, 8)
+  })
+
+  it('ワンルームの理由は、同じパラグラフの箱に入る', () => {
+    const state = readHouse([
+      size('one'),
+      write('opinion', null),
+      write('room', 1),
+      write('why', 2),
+    ])
+    const boxes = handBoxes(state, [
+      { card: 'why', target: 2, en: '', ja: '' },
+      { card: 'example', target: 3, en: '', ja: '' },
+    ])
+    assert.equal(boxes.length, 1)
+    assert.equal(boxes[0]?.head?.card, 'room')
+    assert.deepEqual(
+      boxes[0]?.cards.map((c) => termOf(c.question.card, 'one', c.reason)),
+      ['D1', 'S2'],
+    )
+    assert.equal(termOf('why', 'two', 1), 'TS')
+    assert.equal(termOf('so', 'two', 1), 'D')
+    assert.equal(termOf('but', 'two', null), '')
   })
 
   it('大きさは、書き始めたら 2 部屋 ⇔ 3 部屋だけ', () => {

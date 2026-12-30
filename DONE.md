@@ -67,3 +67,4 @@
 - 2026-12-29 街の画面の下に、待っている 3 人のカードを並べて出す（選んだ 1 人だけの会話窓をやめ、どのカードからも建てられる。「また今度」はその場所の人だけを入れ替える。[画面資料](docs/plans/archive/essay-town/screens.html#s1)も更新し、g3plus に反映。[plan](docs/plans/archive/town-three-residents.md)）
 - 2026-12-30 街の家を削除する（家の画面のヘッダの「この家を削除」。確認つきで、印を付けて隠すだけ。軒数と語数からも外れる。g3plus に反映。[plan](docs/plans/archive/delete-house.md)）
 - 2026-12-30 AI の理由・例の候補をマップに直接足す（STEP 2 で、理由ごとの「マップに足す」。例ごとメモとして、選んでいるパラグラフか中心の子に、結論の前へ入れる。空のマップなら意見から。Ctrl+Z で戻せる。[plan](docs/plans/archive/add-ideas-to-map.md)）
+- 2026-12-30 街の質問カードに役割と階層を出す（カードをパラグラフごとの箱に入れ、エッセイの順に並べる。塗った箱 = もうあるパラグラフ、点線の箱 = 答えると新しくできるパラグラフ。設計図と同じ `TS` / `S2` / `D` の札も付ける。6 案から A2 に決定。[plan](docs/plans/archive/card-hierarchy.md)）

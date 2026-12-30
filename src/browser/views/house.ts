@@ -7,6 +7,9 @@ import {
   essayOf,
   fixedQuestion,
   guessTarget,
+  HAND_SIZE,
+  type HandBox,
+  type HandCard,
   HOUSE_SIZES,
   type House,
   type HouseCard,
@@ -15,6 +18,8 @@ import {
   type HouseSize,
   type HouseState,
   type HouseWriting,
+  handBoxes,
+  handCard,
   isWaiting,
   nextFinishing,
   paragraphCount,
@@ -26,6 +31,7 @@ import {
   reasonsOf,
   roleOf,
   SIZE_RULE,
+  termOf,
 } from '../../shared/house.js'
 import { routeHash } from '../../shared/route.js'
 import { diffWords } from '../../shared/word-diff.js'
@@ -45,14 +51,18 @@ import { errorBox, errorText, header, working } from '../ui.js'
 import { STATIC_VIEW, type View } from '../view.js'
 import { building } from './building.js'
 import {
+  boxName,
+  cardLabel,
   essayNode,
   essayText,
   face,
+  freshTag,
   marked,
   placeName,
   planRows,
   residentName,
   roleClass,
+  termTag,
   todoText,
 } from './house-parts.js'
 import { home, person, plot } from './town-art.js'
@@ -486,6 +496,8 @@ function createHouse(
   /** 書く欄。 */
   function writer(options: {
     title: string
+    /** 題の上に出す、選んだカードの札。 */
+    head?: HTMLElement
     note?: string
     noteLang?: string
     button: string
@@ -524,6 +536,7 @@ function createHouse(
     return h(
       'div',
       { class: 'tw-write' },
+      options.head ?? null,
       h('h3', { lang: 'en' }, options.title),
       options.note === undefined || options.note === ''
         ? null
@@ -606,6 +619,78 @@ function createHouse(
     ]
   }
 
+  const cardRole = (q: HouseQuestion) => roleClass(roleOf(q.card, state.size))
+  const cardKind = (q: HouseQuestion) =>
+    h(
+      'span',
+      { class: 'tw-kind' },
+      q.card in m.cards ? m.cards[q.card as keyof typeof m.cards] : '',
+    )
+
+  function cardButton(card: HandCard, chosen: boolean): HTMLElement {
+    const { question: q } = card
+    const label = cardLabel(state, card)
+    // 部屋の名前は箱に出ている。ワンルームは 1 つの箱に理由が全部入るので、カードにコーナーを出す
+    const place = state.size === 'one' && card.reason !== null ? label.place : ''
+    const fresh = place === '' ? '' : label.fresh
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: `tw-card ${cardRole(q)}${q.card === 'own' ? ' mine' : ''}${chosen ? ' up' : ''}`,
+        'aria-pressed': String(chosen),
+        disabled: busy,
+        onclick: () => {
+          // カードを選び直しても、書きかけの文は残す
+          writing = { card: q.card, target: q.target, replaces: null }
+          error = ''
+          draw()
+        },
+      },
+      h('small', {}, cardKind(q), termTag(label.term)),
+      place === '' && label.under === ''
+        ? null
+        : h('small', {}, freshTag(fresh), [place, label.under].filter((x) => x !== '').join(' ')),
+      h('b', { lang: 'en' }, q.en),
+      h('span', { lang: 'ja' }, q.ja),
+    )
+  }
+
+  /** 1 つのパラグラフの箱（点線 = 答えると新しくできる）。 */
+  function handBox(box: HandBox, isChosen: (q: HouseQuestion) => boolean): HTMLElement | null {
+    const { head, cards } = box
+    const [first] = cards
+    if (first === undefined) return null
+    const name = boxName(state, box)
+    return h(
+      'section',
+      {
+        class: head === null ? `tw-box fresh ${cardRole(first.question)}` : 'tw-box tw-ts',
+        'aria-label': head === null ? `${m.newParagraph}: ${name}` : name,
+      },
+      head === null
+        ? h('h3', {}, `＋ ${m.newParagraph}`)
+        : h('h3', {}, termTag(termOf(head.card, state.size, first.reason)), name),
+      head === null
+        ? h('p', {}, name)
+        : h('p', { class: 'tw-box-text', lang: 'en', title: head.text }, head.text),
+      h('div', {}, ...cards.map((card) => cardButton(card, isChosen(card.question)))),
+    )
+  }
+
+  /** 書く欄の上に出す、選んだカードの札。 */
+  function chosenHead(q: HouseQuestion): HTMLElement {
+    const { term, fresh, place, under } = cardLabel(state, handCard(state, q))
+    return h(
+      'div',
+      { class: `tw-chosen ${cardRole(q)}` },
+      cardKind(q),
+      termTag(term),
+      freshTag(fresh),
+      under === '' ? place : `${place} ${under}`,
+    )
+  }
+
   function cardsDesk(): HTMLElement[] {
     if (hand.length === 0) hand = dealHand(state)
     const own = placesFor(state, 'own').map((target) => questionFor(state, { card: 'own', target }))
@@ -617,27 +702,8 @@ function createHouse(
     }
     const chosen = writing
     const isChosen = (q: HouseQuestion) => chosen?.card === q.card && chosen.target === q.target
-    const picked = [...hand, ...own].find(isChosen)
-    const cards = [...hand, ...own].map((q) =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: `tw-card ${roleClass(roleOf(q.card, state.size))}${q.card === 'own' ? ' mine' : ''}${isChosen(q) ? ' up' : ''}`,
-          'aria-pressed': String(isChosen(q)),
-          disabled: busy,
-          onclick: () => {
-            // カードを選び直しても、書きかけの文は残す
-            writing = { card: q.card, target: q.target, replaces: null }
-            error = ''
-            draw()
-          },
-        },
-        h('small', {}, q.card in m.cards ? m.cards[q.card as keyof typeof m.cards] : ''),
-        h('b', { lang: 'en' }, q.en),
-        h('span', { lang: 'ja' }, q.ja, q.card === 'but' ? h('i', {}, m.extraParagraph) : null),
-      ),
-    )
+    const cards = [...hand, ...own]
+    const picked = cards.find(isChosen)
     // 全部の部屋がいっぱいのとき
     if (cards.length === 0) {
       return [mind(), h('div', { class: 'tw-write' }, h('h3', {}, m.full))]
@@ -649,7 +715,11 @@ function createHouse(
     })
     return [
       mind(),
-      h('div', { class: 'tw-hand' }, ...cards),
+      h(
+        'div',
+        { class: cards.length > HAND_SIZE ? 'tw-hand many' : 'tw-hand' },
+        ...handBoxes(state, cards).map((box) => handBox(box, isChosen)),
+      ),
       picked === undefined
         ? h(
             'div',
@@ -658,7 +728,12 @@ function createHouse(
             h('div', { class: 'tw-foot' }, others),
             error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
           )
-        : writer({ title: picked.en, button: m.submit, links: [others] }),
+        : writer({
+            title: picked.en,
+            head: chosenHead(picked),
+            button: m.submit,
+            links: [others],
+          }),
     ]
   }
 

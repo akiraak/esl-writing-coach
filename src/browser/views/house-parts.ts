@@ -1,6 +1,8 @@
 import {
   contentsOf,
   type EssaySentence,
+  type HandBox,
+  type HandCard,
   type HouseCard,
   type HousePart,
   type HouseState,
@@ -9,6 +11,7 @@ import {
   type Resident,
   reasonsOf,
   SIZE_RULE,
+  termOf,
 } from '../../shared/house.js'
 import type { Role } from '../../shared/outline-roles.js'
 import type { DiffPiece } from '../../shared/word-diff.js'
@@ -57,9 +60,9 @@ export function planRows(state: HouseState): PlanRow[] {
     return parent === undefined || parent.card === 'why' ? 0 : 1 + depthOf(parent)
   }
   const rooms = reasonsOf(state).flatMap((reason, i) => [
-    row(reason, placeName(state, i), one ? `S${i + 1}` : 'TS', one ? 1 : 0),
+    row(reason, placeName(state, i), termOf('why', state.size, i), one ? 1 : 0),
     ...contentsOf(state, reason.id).map((p) =>
-      row(p, m.parts[p.card], one ? `D${i + 1}` : 'D', depthOf(p) + (one ? 2 : 1)),
+      row(p, m.parts[p.card], termOf(p.card, state.size, i), depthOf(p) + (one ? 2 : 1)),
     ),
   ])
   return [
@@ -79,6 +82,44 @@ export function placeName(state: HouseState, index: number): string {
   const m = t().town
   return state.size === 'one' ? m.corner(index + 1) : m.room(index + 1)
 }
+
+/** 質問カードの札（役割・新しくできるもの・入る所）。 */
+export interface CardLabel {
+  term: string
+  /** 答えると新しくできるもの（パラグラフ・理由。できないなら空）。 */
+  fresh: string
+  /** 部屋・コーナー・反対の声。 */
+  place: string
+  /** 続きになる家具（無ければ空）。 */
+  under: string
+}
+
+export function cardLabel(state: HouseState, { question, reason, under }: HandCard): CardLabel {
+  const m = t().town
+  const { card } = question
+  const newReason = state.size === 'one' ? m.newReason : m.newParagraph
+  return {
+    term: termOf(card, state.size, reason),
+    fresh: card === 'but' ? m.newParagraph : card === 'why' ? newReason : '',
+    place: reason === null ? m.otherSide : placeName(state, reason),
+    under: under === null ? '' : `› ${m.parts[under.card]}`,
+  }
+}
+
+/** もうあるパラグラフの箱の名前（部屋 1・反対の声）。 */
+export function boxName(state: HouseState, { head, cards }: HandBox): string {
+  const m = t().town
+  if (head?.card === 'room') return m.parts.room
+  const reason = cards[0]?.reason ?? null
+  return reason === null ? m.otherSide : placeName(state, reason)
+}
+
+/** 役割の札。 */
+export const termTag = (term: string) =>
+  term === '' ? null : h('span', { class: 'tw-term' }, term)
+/** 「新しいパラグラフ」などの札。 */
+export const freshTag = (text: string) =>
+  text === '' ? null : h('span', { class: 'tw-fresh' }, text)
 
 /** 仕上げに進むのに足りないもの（無ければ null）。 */
 export function todoText(state: HouseState): string | null {

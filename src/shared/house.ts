@@ -447,6 +447,72 @@ export function dealHand(
   return shuffle(hand, random).map((slot) => questionFor(state, slot))
 }
 
+/** 手札の 1 枚と、答えの文が入る所。 */
+export interface HandCard {
+  question: HouseQuestion
+  /** 何番目の理由（部屋・コーナー）に入るか。0 から。反対の声と返事は null。 */
+  reason: number | null
+  /** 続きになる家具（理由のすぐ下に入るなら null）。 */
+  under: HousePart | null
+}
+
+/** 手札の箱。1 つの箱 = 1 つのパラグラフ。 */
+export interface HandBox {
+  /** そのパラグラフの始まりの文。null なら、答えると新しいパラグラフができる。 */
+  head: HousePart | null
+  cards: HandCard[]
+}
+
+/** そのカードに答えた文が、どこに入るか。 */
+export function handCard(state: HouseState, question: HouseQuestion): HandCard {
+  const { card, target } = question
+  if (card === 'but' || card === 'answer') return { question, reason: null, under: null }
+  const reasons = reasonsOf(state)
+  if (card === 'why') return { question, reason: reasons.length, under: null }
+  const reason = reasons.findIndex(
+    (r) => r.id === target || contentsOf(state, r.id).some((p) => p.id === target),
+  )
+  const under = reasons[reason]?.id === target ? null : (partOf(state, target) ?? null)
+  return { question, reason, under }
+}
+
+/** 手札をパラグラフごとの箱に分け、エッセイの順（入る所の順）に並べる。 */
+export function handBoxes(state: HouseState, questions: readonly HouseQuestion[]): HandBox[] {
+  const reasons = reasonsOf(state)
+  // 答えの文は、続きになる文と、その下にもうある文のすぐ後ろに入る
+  const placeOf = ({ question, reason }: HandCard): number => {
+    const { target } = question
+    const root = reason === null ? undefined : reasons[reason]
+    if (root === undefined) return 0
+    const contents = contentsOf(state, root.id)
+    if (target === root.id) return contents.length
+    return contents.findIndex((p) => p.id === target) + contentsOf(state, target).length
+  }
+  const cards = questions
+    .map((question) => handCard(state, question))
+    .sort(
+      (a, b) =>
+        (a.reason ?? reasons.length + 1) - (b.reason ?? reasons.length + 1) ||
+        placeOf(a) - placeOf(b),
+    )
+  const boxes: HandBox[] = []
+  for (const card of cards) {
+    const { reason, question } = card
+    const head =
+      question.card === 'but'
+        ? undefined
+        : reason === null
+          ? only(state, 'but')
+          : state.size === 'one'
+            ? only(state, 'room')
+            : reasons[reason]
+    const box = head === undefined ? undefined : boxes.find((b) => b.head?.id === head.id)
+    if (box === undefined) boxes.push({ head: head ?? null, cards: [card] })
+    else box.cards.push(card)
+  }
+  return boxes
+}
+
 /** 決まった質問の文（AI の質問が無いとき・順番の決まっている文の指示）。 */
 const DEFAULT_QUESTION: Readonly<Record<HouseCard, { en: string; ja: string }>> = {
   opinion: { en: 'What do you think?', ja: 'あなたはどう思う？' },
@@ -565,6 +631,16 @@ export function roleOf(card: HouseCard, size: HouseSize | null): Role | null {
   if (card === 'room' || card === 'thesis') return 'topic'
   if (card === 'conclusion') return 'conclusion'
   return card === 'so' || FURNITURE.includes(card) ? 'example' : null
+}
+
+/** 授業の呼び方の札（TS・S1・D1・CS。役割が無ければ空）。`reason` は何番目の理由か（0 から）。 */
+export function termOf(card: HouseCard, size: HouseSize | null, reason: number | null): string {
+  const role = roleOf(card, size)
+  if (role === null) return ''
+  if (role === 'topic') return 'TS'
+  if (role === 'conclusion') return 'CS'
+  const number = size === 'one' && reason !== null ? String(reason + 1) : ''
+  return `${role === 'reason' ? 'S' : 'D'}${number}`
 }
 
 export interface EssaySentence {

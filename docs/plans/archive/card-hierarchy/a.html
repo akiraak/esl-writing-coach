@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>質問カードの階層 A の 3 案</title>
+<style>
+:root { --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", sans-serif; --serif: Georgia, "Times New Roman", serif;
+  --ink: #442b25; --soft: #674839; --paper: #fff8e9; --green: #296958; --desk: #f3e3cc; --shadow: 0 4px 14px #71391b12, 0 1px 2px #71391b12;
+  --font: "Trebuchet MS", "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", sans-serif; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 64px; }
+body { margin: 0; min-width: 1200px; background: #e9e6df; color: #2a2620; font: 14px/1.5 var(--sans); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #e0a32e; outline-offset: 2px; }
+.ts { --c: #3a6ea8; } .rs { --c: #3f8a5f; } .ex { --c: #b85c17; } .none { --c: #5f6a70; }
+
+/* 見本の外側（アプリには入らない） */
+.tools { position: sticky; top: 0; z-index: 9; display: flex; align-items: center; gap: 22px; padding: 10px 24px; background: #2a2620; color: #fff; }
+.tools h1 { font-size: 15px; } .tools a { color: #fff; } .tools .sp { flex: 1; }
+.seg { display: flex; align-items: center; gap: 4px; }
+.seg button { padding: 5px 12px; border: 1px solid #776f64; border-radius: 8px; background: none; color: #fff; }
+.seg button[aria-pressed=true] { background: #fff; color: #2a2620; font-weight: 700; }
+.case { max-width: 1488px; margin: 0 auto; padding: 26px 24px 18px; }
+.case > h2 { font-size: 20px; } .case > p { max-width: 74em; margin: 2px 0 12px; }
+.screen { overflow: hidden; padding-bottom: 20px; border-radius: 14px; background: var(--desk); color: var(--ink); box-shadow: 0 2px 12px #0002; overflow-wrap: anywhere; }
+
+/* 今の画面と同じ部分 */
+.bar { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 6px 24px; background: var(--paper); }
+.bar b { font: 700 21px/1.3 var(--serif); } .bar span { flex: 1; font-size: 13px; } .bar small { font-size: 13px; font-weight: 700; }
+.bar em { padding: .25rem .8rem; border-radius: 14px; background: #ffda91; font-size: 13px; font-style: normal; font-weight: 700; }
+.scene { display: grid; grid-template-columns: 56fr 44fr; gap: 16px; height: 416px; padding: 16px 22px 0; }
+.scene > img { width: 100%; height: 400px; border-radius: 18px; object-fit: fill; }
+.plan, .write, .mind, .tree { padding: 16px 20px; border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); }
+.plan { height: 400px; overflow: auto; }
+.plan h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+.row { display: block; margin-top: 5px; padding: 2px 6px 3px 9px; border-left: 4px solid var(--c); border-radius: 2px; font: 14px/1.3 var(--font); }
+.row small { display: block; color: var(--soft); font: 700 12px/1.4 var(--sans); } .row small b { margin-left: .5rem; color: var(--c); }
+.d1 { margin-left: 15px; } .d2 { margin-left: 30px; } .d3 { margin-left: 45px; }
+.desk { display: grid; gap: 18px; align-items: center; min-height: 240px; padding: 18px 22px 0; }
+.mind { display: flex; align-items: center; gap: 12px; } .mind img { width: 62px; border-radius: 12px; }
+.mind div { font-size: 13px; line-height: 1.4; } .mind h3 { font-size: 13px; } .mind p { margin-top: 4px; }
+.write h3 { font: 700 19px/1.35 var(--font); }
+.write textarea { display: block; width: 100%; margin: 7px 0 10px; padding: 11px 13px; border: 2px solid var(--ink); border-radius: 9px; background: #fff; color: inherit; font: 18px/1.4 var(--font); resize: vertical; }
+.foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; } .foot span { flex: 1; font-size: 12.5px; }
+.link { padding: .2rem; border: 0; background: none; font-size: 13px; font-weight: 400; text-decoration: underline; }
+.go { padding: .55rem 1.3rem; border: 0; border-radius: 12px; background: var(--green); color: #fff; font-weight: 700; }
+
+/* 3 案で共通の札 */
+.tag { display: inline-block; flex: none; white-space: nowrap; min-width: 26px; padding: 1px 6px; border-radius: 6px; background: var(--c); color: #fff; font: 700 12px/1.5 var(--sans); text-align: center; }
+.new { display: inline-block; padding: 0 7px; border: 1.5px solid var(--c); border-radius: 6px; color: var(--c); font: 700 12px/1.5 var(--sans); white-space: nowrap; }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--soft); font: 700 13px/1.5 var(--sans); }
+.kind { color: var(--c); font: 700 13px/1.5 var(--sans); }
+
+/* カード（3 案で共通） */
+.desk { grid-template-columns: 250px auto minmax(330px, 1fr); }
+.kind { white-space: nowrap; }
+@media (max-width: 1400px) { .desk { grid-template-columns: 215px auto minmax(330px, 1fr); } .foot { flex-wrap: wrap; } .foot span { flex-basis: 100%; } }
+.card { display: flex; flex-direction: column; width: 153px; min-height: 172px; padding: 10px; border: 0; border-top: 6px solid var(--c); border-radius: 16px; background: var(--paper); box-shadow: var(--shadow); font: 12.5px/1.35 var(--sans); text-align: left; }
+.card .top { display: flex; align-items: center; gap: 7px; } .card .to { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; color: var(--soft); font-weight: 700; }
+.card > b { margin: auto 0; padding: 6px 0; font: 700 15px/1.22 var(--font); }
+.card:hover { filter: brightness(1.02); box-shadow: 0 6px 16px #71391b2e; } .card[aria-pressed=true] { outline: 3px solid var(--c); }
+
+/* A1 段差: 書いた文を上の段に置き、線でぶら下げる */
+.steps { display: flex; align-items: flex-start; gap: 14px; }
+.node { display: flex; flex-direction: column; }
+.pill { position: relative; display: flex; align-items: center; gap: 6px; width: 0; min-width: 100%; height: 30px; padding: 0 8px; border-radius: 9px; background: #fff8e9b0; color: var(--soft); font: 13px/1 var(--font); }
+.pill b { white-space: nowrap; font: 700 12.5px/1 var(--sans); } .pill > span:last-child { flex: 1; min-width: 0; overflow: hidden; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.kids { display: flex; align-items: flex-start; gap: 14px; }
+.kids > * { position: relative; margin-top: 16px; }
+.kids > *::before { content: ""; position: absolute; left: 22px; bottom: 100%; height: 16px; border-left: 3px solid #b99a7c; }
+.kids > .card::before { bottom: calc(100% + 6px); }
+
+/* A2 箱 1 つ = パラグラフ 1 つ */
+.boxes { display: flex; align-items: stretch; gap: 12px; }
+.box { display: flex; flex-direction: column; padding: 8px 9px 10px; border: 2px solid #d9bd97; border-radius: 18px; background: #ead2ae; }
+.box.fresh { border: 2px dashed var(--c); background: #fff8e966; }
+.box h3 { display: flex; align-items: center; gap: 6px; font: 700 13px/1.5 var(--sans); white-space: nowrap; } .box.fresh h3 { color: var(--c); }
+.box p { width: 0; min-width: 100%; margin-bottom: 7px; overflow: hidden; color: var(--soft); font: 12.5px/1.4 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.box.fresh p { font-family: var(--sans); font-weight: 700; }
+.box > div { display: flex; flex: 1; gap: 9px; } .box .card { width: 153px; border-radius: 12px; }
+
+/* A3 カードの中に、文が入る場所の図 */
+.maps { display: flex; align-items: stretch; gap: 10px; }
+.maps .card { width: 160px; padding: 0 0 9px; overflow: hidden; border-top: 0; }
+.maps .band { display: flex; align-items: center; gap: 6px; padding: 6px 9px; background: var(--c); color: #fff; font: 700 12.5px/1.4 var(--sans); white-space: nowrap; }
+.maps .band b { font-size: 17px; line-height: 1.1; }
+.maps svg { display: block; width: 136px; height: 50px; margin: 8px 12px 5px; }
+.maps .card > .top, .maps .card > b, .maps .card > .jp { margin-inline: 10px; } .maps .card > .top span:last-child { color: var(--soft); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="tools">
+  <h1>質問カードの階層</h1>
+  <a href="#a1">A1 段差</a><a href="#a2">A2 箱</a><a href="#a3">A3 図</a><a href="index.html">はじめの 3 案</a>
+  <span class="sp"></span>
+  <div class="seg" id="scenes" role="group" aria-label="場面"></div>
+  <div class="seg" id="langs" role="group" aria-label="表示の言語"></div>
+</div>
+<section class="case" id="a1"><h2>A1　段差をつける</h2><p>上の段 = パラグラフの始まり（TS）。もう書いた文を上の段に小さく出し、足す質問は線でぶら下げる。左からエッセイの順。</p><div class="screen"></div></section>
+<section class="case" id="a2"><h2>A2　パラグラフの箱に入れる</h2><p>箱 1 つ = パラグラフ 1 つ。塗った箱はもうあるパラグラフ、点線の箱は新しくできるパラグラフ。左からエッセイの順。</p><div class="screen"></div></section>
+<section class="case" id="a3"><h2>A3　入る場所の図を付ける</h2><p>帯に役割を大きく出し、エッセイの小さい図で文の入る所に色を付ける。図の縦の列 1 つ = パラグラフ 1 つ。左から、新しいパラグラフ → 足す文の順。</p><div class="screen"></div></section>
+<script>
+const L = {
+  en: { needed: 'Still needed: ', fill: (p) => `something in ${p}`, result: (n) => `${n} paragraphs when finished`, plan: 'Blueprint', mind: 'What Emma understands', free: 'Leave words you do not know in Japanese', other: 'Other questions', go: 'Build it', pick: 'Pick a question to start writing.',
+    newPara: 'New paragraph', newReason: 'New reason', addTo: (p) => `Add to ${p}`, room: (n) => `Room ${n}`, corner: (n) => `Corner ${n}`, side: 'Other side',
+    sign: 'Sign', body: 'Room', light: 'Light', example: 'Example', why: 'Why?', number: 'How much?', eg: 'For example?', so: 'So what?', but: 'But…' },
+  ja: { needed: 'あと: ', fill: (p) => `${p} に家具`, result: (n) => `できあがり ${n} パラグラフ`, plan: '設計図', mind: 'Emma が分かったこと', free: '分からない語は日本語のままで OK', other: 'ほかの質問', go: '建てる', pick: '質問を 1 つ選ぶと、ここに書けます。',
+    newPara: '新しいパラグラフ', newReason: '新しい理由', addTo: (p) => `${p} に足す`, room: (n) => `部屋 ${n}`, corner: (n) => `コーナー ${n}`, side: '反対の声',
+    sign: '看板', body: '部屋', light: '明かり', example: '例', why: 'なぜ？', number: 'どのくらい？', eg: 'たとえば？', so: 'だから何？', but: 'でも…' },
+}
+const T = { sign: 'I think that leaving free time in the plan makes a trip better.', r1: 'You can visit shops and places that you find on the way.', light: 'You can find a local place that is not in the guidebook.', eg: 'For example, in Japan you can eat noodles at a small shop in a train station.', r2: 'Free time also helps you rest during the trip.', body: 'Free time has two good points.' }
+const but = { id: 'but', kind: 'but', cls: 'none', para: 'side', depth: 0, en: 'What would people who plan everything say?', ja: '全部決めておく人は何と言う？' }
+const why = { id: 'why', kind: 'why', en: 'What is another good point of free time in a plan?', ja: '予定に空きがあると、ほかに何が良いの？' }
+const soEg = { id: 'so', kind: 'so', cls: 'ex', tag: 'D', depth: 2, en: 'What can you learn by eating there?', ja: 'そこで食べると何が分かるの？' }
+// 並びはエッセイの順。part = もう書いた文、それ以外 = 質問。group = 部屋（コーナー）の番号
+const SCENES = [
+  { name: 'Room 1 ができた', img: 'scene-1.jpg', needed: ['room', 2], count: 4, first: 'why', place: 'room', rows: [
+    { part: 'sign', cls: 'none', depth: 0, text: T.sign },
+    { part: 1, cls: 'ts', tag: 'TS', depth: 0, text: T.r1, group: 1 }, { part: 'light', cls: 'ex', tag: 'D', depth: 1, text: T.light, group: 1 }, { part: 'example', cls: 'ex', tag: 'D', depth: 1, text: T.eg, group: 1 },
+    { id: 'number', kind: 'number', cls: 'ex', tag: 'D', depth: 1, group: 1, en: 'How many free hours a day do you need?', ja: '1 日に何時間あけておけばいい？' },
+    { ...why, cls: 'ts', tag: 'TS', para: 2, depth: 0 }, but ] },
+  { name: 'Room 2 ができた', img: 'scene-2.jpg', needed: ['room', 2], fill: true, count: 4, first: 'eg', place: 'room', rows: [
+    { part: 'sign', cls: 'none', depth: 0, text: T.sign },
+    { part: 1, cls: 'ts', tag: 'TS', depth: 0, text: T.r1, group: 1 }, { part: 'light', cls: 'ex', tag: 'D', depth: 1, text: T.light, group: 1 }, { part: 'example', cls: 'ex', tag: 'D', depth: 1, text: T.eg, group: 1 },
+    { ...soEg, group: 1, under: 'example' },
+    { part: 2, cls: 'ts', tag: 'TS', depth: 0, text: T.r2, group: 2 },
+    { id: 'eg', kind: 'eg', cls: 'ex', tag: 'D', depth: 1, group: 2, en: 'When did you need a rest on a trip?', ja: '旅行で休みたくなったのはどんなとき？' }, but ] },
+  { name: 'ワンルーム', img: 'scene-3.jpg', needed: ['corner', 2], count: 3, first: 'why', place: 'corner', rows: [
+    { part: 'sign', cls: 'none', depth: 0, text: T.sign }, { part: 'body', cls: 'ts', tag: 'TS', depth: 0, text: T.body, group: 0 },
+    { part: 1, cls: 'rs', tag: 'S1', depth: 1, text: T.r1, group: 1 }, { part: 'example', cls: 'ex', tag: 'D1', depth: 2, text: T.eg, group: 1 },
+    { id: 'number', kind: 'number', cls: 'ex', tag: 'D1', depth: 2, group: 1, en: 'How many free hours a day do you need?', ja: '1 日に何時間あけておけばいい？' },
+    { ...why, cls: 'rs', tag: 'S2', reason: 2, depth: 1 }, but ] },
+]
+let scene = 0, lang = 'en', chosen = SCENES[0].first
+const $ = (s, r = document) => r.querySelector(s)
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e }
+const S = () => SCENES[scene], m = () => L[lang]
+const place = (n) => m()[S().place](n)
+const isQ = (r) => r.part === undefined
+const partName = (r) => typeof r.part === 'number' ? place(r.part) : m()[r.part]
+const isNew = (r) => r.para !== undefined
+const target = (r) => r.para === 'side' ? m().side : place(r.para ?? r.reason ?? r.group)
+const tag = (r) => r.tag ? el('span', 'tag', r.tag) : null
+const badge = (r) => isNew(r) ? el('span', 'new', m().newPara) : r.reason ? el('span', 'new', m().newReason) : null
+const where = (r) => isNew(r) || r.reason ? target(r) : target(r) + (r.under ? ` › ${m()[r.under]}` : '')
+function choice(r, cls, ...kids) { const b = el('button', `${cls} ${r.cls}`, ...kids); b.type = 'button'; b.dataset.id = r.id; b.setAttribute('aria-pressed', String(chosen === r.id)); b.onclick = () => { chosen = r.id; draw() }; return b }
+const bold = (text) => { const b = el('b', '', text); b.lang = 'en'; return b }
+const jp = (r) => { const s = el('span', '', r.ja); s.lang = 'ja'; return s }
+function writer(link) {
+  const r = S().rows.find((x) => x.id === chosen)
+  if (!r) return el('div', 'write', el('p', '', m().pick), el('div', 'foot', link ? el('button', 'link', m().other) : null))
+  const input = el('textarea'); input.rows = 2; input.setAttribute('aria-label', 'Your writing')
+  return el('div', `write ${r.cls}`, el('div', 'where', el('span', 'kind', m()[r.kind]), tag(r), badge(r), where(r)), el('h3', '', r.en), input, el('div', 'foot', el('span', '', m().free), link ? el('button', 'link', m().other) : null, el('button', 'go', m().go)))
+}
+function mind() { const i = el('img'); i.src = 'emma.jpg'; i.alt = ''; return el('div', 'mind', i, el('div', '', el('h3', '', m().mind), el('p', '', '途中で見つけた店に寄れる'), el('p', '', '例: 日本の駅の中の小さなそば屋'))) }
+const planRow = (r) => el('div', `row ${r.cls} d${r.depth}`, el('small', '', partName(r), r.tag ? el('b', '', r.tag) : null), r.text)
+function plan(slots) {
+  const box = el('aside', 'plan', el('h2', '', m().plan, slots ? el('button', 'link', m().other) : null))
+  if (!slots) { box.append(...S().rows.filter((r) => !isQ(r)).map(planRow)); return box }
+  // 1 つの箱 = 1 つのパラグラフ
+  let block = null, key
+  for (const r of S().rows) {
+    const k = r.part === 'sign' ? 'sign' : isNew(r) ? r.id : S().place === 'corner' ? 'body' : r.group
+    if (k !== key) { block = el('div', isNew(r) || k === 'sign' ? 'block open' : 'block'); box.append(block); key = k }
+    block.append(isQ(r) ? choice(r, `slot d${r.depth}`, el('span', 'head', el('span', 'kind', m()[r.kind]), tag(r), badge(r), isNew(r) || r.reason ? where(r) : null), bold(r.en), jp(r)) : planRow(r))
+  }
+  return box
+}
+const top_ = (r) => el('span', 'top', el('span', 'kind', m()[r.kind]), tag(r))
+const jpc = (r) => { const s = jp(r); s.className = 'jp'; return s }
+// 書いた文と質問を木にする（下に質問の無い文は出さない）
+function forest() {
+  const root = { kids: [] }, stack = [root]
+  for (const r of S().rows) { const n = { r, kids: [] }; stack.length = r.depth + 1; stack[r.depth].kids.push(n); stack.push(n) }
+  const prune = (n) => { n.kids = n.kids.filter(prune); return n.kids.length > 0 || isQ(n.r ?? {}) && n.r }
+  prune(root)
+  return root.kids
+}
+function steps() {
+  const node = ({ r, kids }) => isQ(r)
+    ? choice(r, 'card', top_(r), badge(r) ? el('span', 'to', badge(r), where(r)) : null, bold(r.en), jpc(r))
+    : el('div', 'node', el('div', `pill ${r.cls}`, tag(r), el('b', '', partName(r)), el('span', '', r.text)), el('div', 'kids', ...kids.map(node)))
+  return el('div', 'steps', ...forest().map(node))
+}
+function boxes() {
+  const all = (n) => isQ(n.r) ? [n.r] : n.kids.flatMap(all)
+  return el('div', 'boxes', ...forest().map((n) => {
+    const fresh = isQ(n.r)
+    return el('div', fresh ? `box fresh ${n.r.cls}` : `box ${n.r.cls}`, el('h3', '', ...(fresh ? [`＋ ${m().newPara}`] : [tag(n.r), partName(n.r)])), el('p', '', fresh ? where(n.r) : n.r.text),
+      el('div', '', ...all(n).map((r) => choice(r, 'card', top_(r), r.reason ? el('span', 'to', badge(r), where(r)) : r.under ? el('span', 'to', `› ${m()[r.under]}`) : S().place === 'corner' && r.group ? el('span', 'to', target(r)) : null, bold(r.en), jpc(r)))))
+  }))
+}
+/** エッセイの図: 列 = パラグラフ、線 = 文。q の入る所に色を付ける。 */
+function essayMap(q) {
+  const one = S().place === 'corner', cols = [{ plan: true, lines: [0, 0] }], body = new Map()
+  const col = (k) => { if (!body.has(k)) body.set(k, { lines: [] }); return body.get(k) }
+  if (!one) { col(1); col(2) } else col('b')
+  for (const r of S().rows) {
+    if (r.part === 'sign' || (isQ(r) && r !== q)) continue
+    const c = col(isNew(r) ? r.para : one ? 'b' : r.group)
+    if (isNew(r)) c.fresh = true
+    c.lines.push(r === q ? { d: r.depth } : r.depth)
+  }
+  cols.push(...body.values(), { plan: true, lines: [0, 0] })
+  const NS = 'http://www.w3.org/2000/svg', W = 136, gap = 5, w = Math.min(34, (W - gap * (cols.length - 1)) / cols.length), svg = document.createElementNS(NS, 'svg')
+  const x0 = (W - w * cols.length - gap * (cols.length - 1)) / 2
+  const rect = (x, y, rw, h, css) => { const e = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x, y, width: rw, height: h, rx: 2 })) e.setAttribute(k, v); e.style.cssText = css; svg.append(e) }
+  svg.setAttribute('viewBox', `0 0 ${W} 50`); svg.setAttribute('aria-hidden', 'true')
+  cols.forEach((c, i) => {
+    const x = x0 + i * (w + gap), empty = c.plan || c.lines.length === 0
+    rect(x + 1, 1, w - 2, 48, c.fresh ? 'fill:#fff;stroke:var(--c);stroke-width:2;stroke-dasharray:4 2' : empty ? 'fill:none;stroke:#d8c3a5;stroke-dasharray:2 2' : 'fill:#f1e0c4;stroke:#cdb08a')
+    c.lines.forEach((l, j) => { const on = typeof l === 'object', depth = on ? l.d : l, ind = Math.min(depth, 2) * 4; rect(x + 5 + ind, 6 + j * 9, w - 10 - ind, on ? 6 : 4, on ? 'fill:var(--c)' : empty ? 'fill:#e4d3b8' : 'fill:#a98f72') })
+  })
+  return svg
+}
+function maps() {
+  const rank = (r) => (isNew(r) ? 0 : r.reason ? 1 : 2) + (r.id === 'but' ? 0.5 : 0)
+  const list = S().rows.filter(isQ).sort((x, y) => rank(x) - rank(y))
+  return el('div', 'maps', ...list.map((r) => choice(r, 'card', el('span', 'band', r.tag ? el('b', '', r.tag) : null, isNew(r) ? m().newPara : r.reason ? m().newReason : m().addTo(target(r))), essayMap(r), el('span', 'top', el('span', 'kind', m()[r.kind]), isNew(r) || r.reason ? el('span', '', target(r)) : r.under ? el('span', '', `› ${m()[r.under]}`) : null), bold(r.en), jpc(r))))
+}
+function screen(id) {
+  const img = el('img'); img.src = S().img; img.alt = '建てている家'
+  const bar = el('div', 'bar', bold('Is it a good idea to plan every part of a trip?'), el('span', '', '旅行の予定を全部細かく決めておくのは良い考えか'), el('small', '', m().needed + (S().fill ? m().fill(place(S().needed[1])) : place(S().needed[1]))), el('em', '', m().result(S().count)))
+  const desk = [mind(), { a1: steps, a2: boxes, a3: maps }[id](), writer(true)]
+  return [bar, el('div', 'scene', img, plan(false)), el('div', 'desk', ...desk)]
+}
+function seg(id, items, now, set) { $(id).replaceChildren(...items.map(([key, label]) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(key === now)); b.onclick = () => { set(key); draw() }; return b })) }
+function draw() {
+  const focus = document.activeElement?.dataset?.id, inside = document.activeElement?.closest('.case')?.id
+  seg('#scenes', SCENES.map((s, i) => [i, s.name]), scene, (i) => { scene = i; chosen = SCENES[i].first })
+  seg('#langs', [['en', 'EN'], ['ja', '日本語']], lang, (l) => { lang = l })
+  for (const id of ['a1', 'a2', 'a3']) { const tops = $(`#${id} .plan`)?.scrollTop ?? 0; $(`#${id} .screen`).replaceChildren(...screen(id)); $(`#${id} .plan`).scrollTop = tops }
+  if (focus && inside) $(`#${inside} [data-id="${focus}"]`)?.focus({ preventScroll: true })
+}
+draw()
+</script>
+</body>
+</html>

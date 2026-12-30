@@ -643,7 +643,9 @@ export const en: Messages = {
       but: 'But…',
       answer: 'Your answer?',
     },
-    extraParagraph: '+1 paragraph',
+    newParagraph: 'New paragraph',
+    newReason: 'New reason',
+    otherSide: 'Other side',
     steps: {
       opinion: 'Say your opinion in one sentence',
       room: 'Sum up what you will say in one sentence',
