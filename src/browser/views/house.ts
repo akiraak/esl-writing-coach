@@ -1,4 +1,3 @@
-import { BUILD_SCENE, buildScene, outsideOf, outsideScene } from '../../shared/diorama.js'
 import {
   canFinish,
   canRemove,
@@ -40,21 +39,21 @@ import {
 } from '../api.js'
 import { h, replace } from '../dom.js'
 import { t } from '../i18n.js'
-import { svgNode } from '../svg.js'
 import { errorBox, errorText, header, working } from '../ui.js'
 import { STATIC_VIEW, type View } from '../view.js'
+import { building } from './building.js'
 import {
   essayNode,
   essayText,
+  face,
   marked,
   placeName,
   planRows,
   residentName,
   roleClass,
-  sceneWords,
-  standing,
   todoText,
 } from './house-parts.js'
+import { home, person, plot } from './town-art.js'
 
 /**
  * 1 軒の家（`docs/plans/archive/essay-town.md`）: 大きさを選ぶ → 建てる（意見・カード・予想・返事・仕上げ）→ 言い返し → 引っ越し。
@@ -300,14 +299,10 @@ function createHouse(
         : Array.from({ length: rooms }, (_, i) =>
             h('li', { class: 'tw-ts' }, m.bodyNumber(i + 1), h('small', {}, m.room(i + 1))),
           )
-    const art = outsideScene(
-      { size, lights: [true, true, true], fence: false, resident: null },
-      true,
-    )
     return h(
       'div',
       { class: 'tw-size' },
-      svgNode(360, 250, art),
+      plot(size),
       h(
         'div',
         {},
@@ -401,18 +396,12 @@ function createHouse(
     const fresh = built
       ? (reply?.replaces ?? house.records.findLastIndex((r) => r.type === 'write'))
       : null
-    const art = buildScene(state, {
+    const art = building(state, {
       target: writing?.replaces === null ? writing.target : null,
       fresh,
       finishing: finishing && reply === null,
-      words: sceneWords(),
     })
-    const box = h(
-      'div',
-      { class: 'tw-scene' },
-      svgNode(BUILD_SCENE.width, BUILD_SCENE.height, art, m.scene),
-      plan(fresh),
-    )
+    const box = h('div', { class: 'tw-scene' }, art, plan(fresh))
     // 家の部分と設計図の文は、片方に重ねるともう片方も光る
     const light = (event: Event, on: boolean) => {
       const owner = event.target instanceof Element ? event.target.closest('[data-part]') : null
@@ -434,7 +423,7 @@ function createHouse(
     return h(
       'div',
       { class: 'tw-mind' },
-      standing(topic.resident),
+      face(topic.resident),
       h(
         'div',
         { class: 'tw-cloud' },
@@ -707,11 +696,14 @@ function createHouse(
   // --- 言い返しと引っ越し ------------------------------------------------------
 
   function bigHouse(moved: boolean): HTMLElement {
-    const art = outsideScene(outsideOf(state, topic.resident))
     return h(
       'div',
       { class: 'tw-big-house' },
-      svgNode(560, 560, art, m.scene),
+      home(state, house.id),
+      state.parts.some((p) => p.card === 'but') ? h('span', { class: 'tw-part-but' }) : null,
+      state.parts.some((p) => p.card === 'answer') ? h('span', { class: 'tw-part-answer' }) : null,
+      person(topic.resident),
+      h('b', { class: 'tw-owner' }, name),
       moved ? h('p', { class: 'tw-say', lang: 'en' }, m.thanks) : null,
     )
   }

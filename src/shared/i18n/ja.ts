@@ -612,6 +612,12 @@ export const ja = {
   /** エッセイの街（`views/town.ts`・`views/house.ts`）。 */
   town: {
     title: 'エッセイの街',
+    resume: '続きを書く',
+    reread: '読み返す',
+    previousStreet: '前の通り',
+    nextStreet: '次の通り',
+    street: '通り',
+    completed: '完成',
     stats: (houses: number, words: number) => `${houses} 軒　${words} 語`,
     empty: '住人を 1 人選んで、最初の家を建てましょう。',
     build: '家を建てる',

@@ -1,4 +1,3 @@
-import { faceArt, type SceneWords, standingArt } from '../../shared/diorama.js'
 import {
   contentsOf,
   type EssaySentence,
@@ -15,20 +14,11 @@ import type { Role } from '../../shared/outline-roles.js'
 import type { DiffPiece } from '../../shared/word-diff.js'
 import { h } from '../dom.js'
 import { getLang, t } from '../i18n.js'
-import { svgNode } from '../svg.js'
+import { person } from './town-art.js'
 
 /** 街と家の画面で共用する小さな部品（`town.ts`・`house.ts`）。 */
 
-/** 絵の中の文字（今の言語）。 */
-export function sceneWords(): SceneWords {
-  const { room, corner, here, sign, roof, door, nextHouse } = t().town
-  return { room, corner, here, sign, roof, door, nextHouse }
-}
-
-export const face = (resident: Resident) =>
-  h('span', { class: 'tw-face' }, svgNode(64, 64, faceArt(resident)))
-export const standing = (resident: Resident) =>
-  h('span', { class: 'tw-person' }, svgNode(76, 112, standingArt(resident)))
+export const face = (resident: Resident) => h('span', { class: 'tw-face' }, person(resident))
 
 export const residentName = (resident: Resident) => RESIDENT_INFO[resident].name
 export const residentLife = (resident: Resident) => RESIDENT_INFO[resident].life[getLang()]

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -63,6 +63,8 @@ before(async () => {
   await writeFile(path.join(webDir, 'index.html'), '<!doctype html><title>t</title>')
   await writeFile(path.join(webDir, 'style.css'), 'body{}')
   await writeFile(path.join(webDir, 'app.js'), 'console.log(1)')
+  await mkdir(path.join(webDir, 'town'))
+  await writeFile(path.join(webDir, 'town', 'people.webp'), 'sprites')
   // ポートは立ててから分かるので、handler は毎回そのポートで作り直す
   let handler: ReturnType<typeof createAppHandler> | null = null
   server = await listen((req, res) => handler?.(req, res), 0, '127.0.0.1')
@@ -665,6 +667,15 @@ describe('画面のファイル', () => {
     assert.match(res.headers.get('content-type') ?? '', /text\/html/)
     assert.equal(res.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY)
     assert.match(await res.text(), /<!doctype html>/)
+  })
+
+  it('街の画像は許可した WebP だけ配る', async () => {
+    const response = await fetch(`${base}/town/people.webp`)
+    assert.equal(response.headers.get('content-type'), 'image/webp')
+    assert.equal(response.headers.get('content-security-policy'), CONTENT_SECURITY_POLICY)
+    assert.equal(await response.text(), 'sprites')
+    assert.equal((await fetch(`${base}/town/other.webp`)).status, 404)
+    assert.equal((await fetch(`${base}/town/people.webp/foo`)).status, 404)
   })
 
   it('/style.css と /app.js を返し、ほかは 404', async () => {

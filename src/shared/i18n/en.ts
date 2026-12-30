@@ -559,6 +559,12 @@ export const en: Messages = {
 
   town: {
     title: 'Essay Town',
+    resume: 'Continue',
+    reread: 'Read again',
+    previousStreet: 'Previous street',
+    nextStreet: 'Next street',
+    street: 'Street',
+    completed: 'Completed',
     stats: (houses: number, words: number) =>
       `${houses} ${houses === 1 ? 'house' : 'houses'} · ${words} ${words === 1 ? 'word' : 'words'}`,
     empty: 'Pick a resident and build your first house.',

@@ -1,7 +1,4 @@
-/**
- * 街の絵（`src/shared/diorama.ts` が作る SVG の文字列）を DOM にする。文字列は XML として読むので、形が壊れていれば気付ける。
- * 外から来る文字は、文字列を作るときに逃がしてある（`diorama-parts.ts` の `escapeText`）。
- */
+/** 街のアイコン用。固定の SVG を XML として読み、形が壊れていれば知らせる。 */
 export function svgNode(width: number, height: number, body: string, label = ''): SVGSVGElement {
   const doc = new DOMParser().parseFromString(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${body}</svg>`,

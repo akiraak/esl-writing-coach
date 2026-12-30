@@ -33,6 +33,9 @@ export interface AppOptions {
 
 /** 配るファイル（URL のパス → どこの何か）。これ以外は 404。 */
 function staticFile(pathname: string, options: AppOptions): { file: string; type: string } | null {
+  if (/^\/town\/(town|garden|people|homes|items|room|pair|plots)\.webp$/.test(pathname)) {
+    return { file: path.join(options.webDir, pathname), type: 'image/webp' }
+  }
   switch (pathname) {
     case '/':
     case '/index.html':

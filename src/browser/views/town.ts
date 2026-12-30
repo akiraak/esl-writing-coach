@@ -1,4 +1,3 @@
-import { outsideOf, type TownHouse, townScene } from '../../shared/diorama.js'
 import {
   type House,
   isResident,
@@ -9,55 +8,74 @@ import {
   wordsWritten,
 } from '../../shared/house.js'
 import { routeHash } from '../../shared/route.js'
+import { LOTS_PER_STREET, streetsOf, WAITING_SHOWN } from '../../shared/town-layout.js'
 import { addOwnHouse, readTown, skipHouse, stockTown, type TownState } from '../api.js'
 import { h, replace } from '../dom.js'
 import { t } from '../i18n.js'
-import { svgNode } from '../svg.js'
 import { errorBox, errorText, header, working } from '../ui.js'
 import { STATIC_VIEW, type View } from '../view.js'
-import { face, residentLife, residentName, sceneWords } from './house-parts.js'
+import { face, residentLife, residentName } from './house-parts.js'
+import { home, icon, person } from './town-art.js'
 
 /** エッセイの街（`docs/plans/archive/essay-town.md`）: 建てた家と、お題を持って待っている住人。 */
 
-const WAITING_SHOWN = 3
 const MAX_TOPIC = 300
 
-function toTownHouse(house: House): TownHouse {
-  return {
-    id: house.id,
-    label: `${residentName(house.topic.resident)}: ${house.topic.question}`,
-    done: house.finishedAt !== null,
-    ...outsideOf(readHouse(house.records), house.topic.resident),
-  }
-}
-
-function scene(houses: readonly House[]): HTMLElement {
+function lot(house: House) {
   const m = t().town
-  const started = houses.filter((house) => !isWaiting(house))
-  const done = started.filter((house) => house.finishedAt !== null)
-  const { body, width, height } = townScene(started.map(toTownHouse), sceneWords())
+  const done = house.finishedAt !== null
+  const name = residentName(house.topic.resident)
+  const label = `${name} · ${house.topic.question} · ${done ? m.reread : m.resume}`
+  const state = done ? readHouse(house.records) : null
   return h(
-    'div',
-    { class: 'tw-town' },
-    svgNode(width, height, body, m.title),
-    h(
-      'div',
-      { class: 'tw-title' },
-      h('h1', {}, m.title),
-      h('p', {}, started.length === 0 ? m.empty : m.stats(done.length, wordsWritten(houses))),
-    ),
+    'a',
+    {
+      class: `tw-lot ${state?.size ?? 'unfinished'}`,
+      href: routeHash({ name: 'house', id: house.id }),
+      title: label,
+      'aria-label': label,
+    },
+    home(state, house.id),
+    h('b', {}, icon(done ? 'book' : 'pencil'), done ? name : `${name} · ${m.resume}`),
   )
 }
 
 export function renderTown(app: HTMLElement): View {
   const m = t().town
   let alive = true
-  const map = h('div', {}, h('p', { class: 'boot' }, t().loading))
-  const visitors = h('div', { class: 'tw-visitors' })
+  let request = 0
+  let page = 0
+  let selected = 0
+  const street = h('div', { class: 'tw-street' })
+  const nav = h('nav', { class: 'tw-streets', 'aria-label': m.street })
+  const stats = h('span')
+  const plaza = h('div', { class: 'tw-plaza' })
+  const visitors = h(
+    'div',
+    { class: 'tw-visitors', 'aria-live': 'polite' },
+    h('p', { class: 'tw-note' }, t().loading),
+  )
+  const own = ownForm()
+  const map = h(
+    'div',
+    { class: 'tw-town' },
+    h('div', { class: 'tw-title' }, h('h1', {}, m.title), stats),
+    nav,
+    h(
+      'button',
+      { class: 'tw-custom', type: 'button', onclick: () => own.showModal() },
+      icon('pencil'),
+      m.own,
+    ),
+    street,
+    plaza,
+    visitors,
+    own,
+  )
   replace(
     app,
     header([h('span', { class: 'crumb' }, '／ ', h('b', {}, t().header.town))]),
-    h('main', { class: 'tw' }, map, h('div', { class: 'tw-desk' }, visitors, ownForm())),
+    h('main', { class: 'tw tw-map' }, map),
   )
 
   function visitor(house: House): HTMLElement {
@@ -87,7 +105,12 @@ export function renderTown(app: HTMLElement): View {
         h(
           'div',
           { class: 'tw-actions' },
-          h('a', { class: 'tw-go', href: routeHash({ name: 'house', id: house.id }) }, m.build),
+          h(
+            'a',
+            { class: 'tw-go', href: routeHash({ name: 'house', id: house.id }) },
+            icon('cottage'),
+            m.build,
+          ),
           later,
         ),
         message,
@@ -96,34 +119,106 @@ export function renderTown(app: HTMLElement): View {
   }
 
   function draw(state: TownState): void {
-    replace(map, scene(state.houses))
-    const waiting = state.houses.filter(isWaiting).slice(0, WAITING_SHOWN)
-    replace(visitors, ...waiting.map(visitor))
-    if (waiting.length === 0) {
-      visitors.append(
+    const { waiting, streets, completed } = streetsOf(state.houses)
+    replace(
+      stats,
+      icon('cottage'),
+      m.completed,
+      ' ',
+      m.stats(completed, wordsWritten(state.houses)),
+    )
+    const drawStreet = () => {
+      page = Math.min(page, Math.max(0, streets.length - 1))
+      const houses = streets[page] ?? []
+      replace(street, ...houses.map(lot))
+      if (page === 0 && houses.length < LOTS_PER_STREET) {
+        street.append(
+          h(
+            'button',
+            { class: 'tw-vacant', type: 'button', onclick: () => own.showModal(), title: m.own },
+            '+ ',
+            m.nextHouse,
+          ),
+        )
+      }
+      if (streets.length > 1) {
+        const arrow = (step: number, title: string) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              title,
+              'aria-label': title,
+              disabled: !streets[page + step],
+              onclick: () => {
+                page += step
+                drawStreet()
+              },
+            },
+            step === 1 ? '›' : '‹',
+          )
+        replace(
+          nav,
+          arrow(-1, m.previousStreet),
+          `${m.street} ${page + 1} / ${streets.length}`,
+          arrow(1, m.nextStreet),
+        )
+      } else replace(nav)
+    }
+    drawStreet()
+    const choose = (i: number) => {
+      const house = waiting[i]
+      if (!house) return
+      selected = i
+      Array.from(plaza.children).forEach((el, j) => {
+        el.setAttribute('aria-pressed', String(i === j))
+      })
+      replace(visitors, visitor(house))
+    }
+    replace(
+      plaza,
+      ...waiting.map(({ topic }, i) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            title: residentName(topic.resident),
+            'aria-label': `${residentName(topic.resident)} · ${topic.question}`,
+            onclick: () => choose(i),
+          },
+          person(topic.resident),
+        ),
+      ),
+    )
+    if (waiting.length) choose(Math.min(selected, waiting.length - 1))
+    else
+      replace(
+        visitors,
         h('p', { class: 'tw-note' }, state.aiConfigured ? working(m.waiting) : m.noAi),
       )
-    }
   }
 
   async function load(): Promise<void> {
+    const current = ++request
     const state = await readTown()
-    if (!alive) return
+    if (!alive || current !== request) return
     draw(state)
     if (!state.aiConfigured || !needsHouseTopics(state.houses)) return
-    // 次の住人で待たないように作っておく。だれもいないときだけ、できるのを待って描き直す
+    // 「また今度」で入れ替えた後に古い補充結果で上書きしない。
+    const refill = state.houses.filter(isWaiting).length < WAITING_SHOWN
     try {
       const stocked = await stockTown()
-      if (alive && state.houses.filter(isWaiting).length < WAITING_SHOWN) draw(stocked)
+      if (alive && current === request && refill) draw(stocked)
     } catch (e) {
-      if (!alive || state.houses.some(isWaiting)) return
+      if (!alive || current !== request || state.houses.some(isWaiting)) return
       const retry = h('button', { class: 'tw-go', type: 'button' }, m.retry)
       retry.addEventListener('click', () => start())
       replace(visitors, h('p', { class: 'tw-note' }, m.waitingFailed(errorText(e)), ' ', retry))
     }
   }
 
-  function ownForm(): HTMLElement {
+  function ownForm(): HTMLDialogElement {
+    const dialog = h('dialog', { 'aria-label': m.own, class: 'tw-modal' })
     const topic = h('input', {
       type: 'text',
       maxlength: MAX_TOPIC,
@@ -143,10 +238,15 @@ export function renderTown(app: HTMLElement): View {
     const form = h(
       'form',
       { class: 'tw-own' },
-      h('b', {}, m.own),
+      h('h2', {}, m.own),
       topic,
       h('label', {}, m.ownReader, ' ', reader),
-      send,
+      h(
+        'div',
+        { class: 'tw-foot' },
+        h('button', { type: 'button', class: 'tw-link', onclick: () => dialog.close() }, m.cancel),
+        send,
+      ),
       message,
     )
     form.addEventListener('submit', async (event) => {
@@ -162,12 +262,13 @@ export function renderTown(app: HTMLElement): View {
         replace(message, m.failed(errorText(e)))
       }
     })
-    return form
+    dialog.append(form)
+    return dialog
   }
 
   function start(): void {
     load().catch((e: unknown) => {
-      if (alive) replace(map, errorBox(e))
+      if (alive) replace(visitors, errorBox(e))
     })
   }
   start()
