@@ -894,7 +894,7 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 
 /* 家と設計図 */
 .tw-scene, .tw-build, .tw-done { max-width: 1600px; margin-inline: auto; }
-.tw-scene { display: grid; grid-template-columns: 56fr 44fr; height: clamp(300px, calc(100vh - 390px), min(30vw, 490px)); padding: 16px 22px 0; gap: 16px; }
+.tw-scene { display: grid; grid-template-columns: 56fr 44fr; height: clamp(230px, calc(100vh - 442px), min(30vw, 490px)); padding: 16px 22px 0; gap: 16px; }
 .tw-plan, .tw-write, .tw-mind, .tw-steps, .tw-reply { padding: 16px 20px; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow); }
 .tw-plan { overflow: auto; }
 .tw-plot { display: block; width: 100%; background: url(/town/plots.webp) 0 0/201% 201% no-repeat; }
@@ -909,6 +909,7 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .tw-rooms:not(.corners) .tw-zone + .tw-zone::before {
   content: ""; position: absolute; inset: 0 auto 0 -.9cqw; width: 1.8cqw; background: linear-gradient(90deg,#96432a,#d47653 24%,#f3ad8b 74%,#ab4a2e 75%); border-top: .8cqw solid #ffc9aa; box-shadow: .6cqw 0 .8cqw #56270c5e;
 }
+.tw-zone.picked :is(.tw-tag, .tw-space) { outline: 3px solid #ef922d; }
 .tw-floor, .tw-space { position: absolute; inset: 34% 6% 9%; border-radius: 12%; }
 .tw-floor { display: grid; grid-template: repeat(2,50%) / repeat(2,50%); place-items: center; }
 .tw-space, .tw-place, .tw-ghost { display: grid; place-items: center; font-weight: bold; color: #763a20; border: 2px dashed #b77644; background: #fff9e199; }
@@ -962,7 +963,8 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 
 /* 下の欄 */
 .tw-build { padding: 18px 22px; display: grid; grid-template-columns: minmax(285px, 30%) 1fr; gap: 18px; align-items: center; min-height: 240px; }
-.tw-build.three { grid-template-columns: 265px minmax(0,auto) minmax(330px, 1fr); }
+.tw-build.rooms { grid-template-columns: 250px minmax(0, 1fr); align-items: stretch; padding-block: 14px 18px; }
+.rooms .tw-mind { margin-top: 40px; }
 .tw-mind { display: flex; align-items: center; gap: 12px; }
 .tw-mind .tw-face { flex: none; width: 62px; }
 .tw-cloud { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; }
@@ -970,36 +972,61 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .tw-cloud p { margin: 4px -6px 0; padding: 0 6px; }
 .tw-cloud .now { padding: 2px 6px; border-radius: 6px; background: #ffe08a; font-weight: 700; }
 .tw-cloud .tw-big { margin: 0; font: 700 18px/1.35 var(--tw-font); }
-@media (max-width: 1400px) {
-  .tw-build.three { grid-template-columns: 205px minmax(0,auto) minmax(300px, 1fr); }
-  .tw-build.three:has(.many) { align-items: start; }
-  .three .tw-mind { padding: 14px 12px; gap: 9px; } .three .tw-mind .tw-face { width: 50px; }
-  .three .tw-foot { flex-wrap: wrap; } .three .tw-foot > span:first-child { flex-basis: 100%; }
+/* 部屋のタブと、その部屋の紙（質問カードと書く欄） */
+.tw-work { display: flex; flex-direction: column; min-width: 0; }
+.tw-tabs { display: flex; gap: 6px; padding: 0 14px; }
+.tw-tab {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 13px; border: 2px solid #d9bd97; border-bottom: 0;
+  border-radius: 14px 14px 0 0; background: #ead2ae; color: var(--tw-ink); font: 13px/1.4 var(--sans); white-space: nowrap; cursor: pointer;
 }
-/* 質問カード。箱 1 つ = パラグラフ 1 つ（点線 = 答えると新しくできる） */
-.tw-hand { display: flex; flex-wrap: wrap; gap: 12px; }
-.tw-box { display: flex; flex-direction: column; padding: 8px 9px 10px; border: 2px solid #d9bd97; border-radius: 18px; background: #ead2ae; }
-.tw-box.fresh { border: 2px dashed var(--c); background: #fff8e966; }
-.tw-box h3, .tw-chosen, .tw-card small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font: 700 13px/1.5 var(--sans); }
-.tw-box.fresh h3, .tw-kind { color: var(--c); }
-.tw-box p { margin-bottom: 7px; color: var(--tw-soft); font-size: 13px; font-weight: 700; }
-.tw-box .tw-box-text { width: 0; min-width: 100%; overflow: hidden; font: 12.5px/1.56 var(--tw-font); text-overflow: ellipsis; white-space: nowrap; }
-.tw-box > div { display: flex; flex: 1; flex-wrap: wrap; gap: 9px; }
+.tw-tab b { font-size: 14px; }
+.tw-tab.fresh { border-style: dashed; border-color: #b77644; background: #f8ead2; }
+.tw-tab:hover:not(:disabled, [aria-pressed=true]) { background: #f4dfbe; }
+.tw-tab:disabled { cursor: default; }
+.tw-tab:has(.tw-ok) { background: #e4e7d2; border-color: #b9c6a3; }
+.tw-tab[aria-pressed=true] { position: relative; z-index: 1; margin-bottom: -2px; padding-block: 9px 7px; border: 2px solid #d9bd97; border-bottom: 0; background: var(--tw-paper); box-shadow: inset 0 5px #ef922d; }
+.tw-tab small { color: var(--tw-soft); font-size: 12px; }
+.tw-ok { color: var(--tw-green); }
+.tw-tab > span { display: flex; gap: 4px; }
+.tw-tab i { min-width: 25px; padding: 0 4px; border: 1.5px dashed var(--c); border-radius: 6px; background: #fffdf6; color: var(--c); font: 700 11.5px/1.5 var(--sans); text-align: center; }
+.tw-tab i.done { border-style: solid; background: var(--c); color: #fff; }
+.tw-tab i.now { outline: 2.5px solid #ef922d; outline-offset: 1px; }
+.tw-panel {
+  display: grid; grid-template-columns: auto minmax(330px, 1fr); gap: 10px 22px; flex: 1; align-content: start; min-height: 232px; padding: 14px 18px 16px;
+  border: 2px solid #d9bd97; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow);
+}
+.tw-panel.only { grid-template-columns: minmax(0, 1fr); }
+.tw-panel.ready { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 12px 32px; }
+.tw-panel.ready h3 { font: 700 21px/1.4 var(--tw-font); }
+.tw-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
+.tw-head > :last-child { overflow: hidden; font: 700 15px/1.4 var(--tw-font); text-overflow: ellipsis; white-space: nowrap; }
+.tw-panel .tw-write { display: flex; flex-direction: column; min-width: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.tw-write .tw-pick { margin: auto; color: var(--tw-soft); font-size: 15px; }
+.tw-hand { display: flex; gap: 10px; }
+.tw-chosen, .tw-card small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font: 700 13px/1.5 var(--sans); }
+.tw-kind { color: var(--c); }
 .tw-chosen q { flex: 1; min-width: 120px; overflow: hidden; color: var(--tw-soft); font: 400 13px/1.5 var(--tw-font); text-overflow: ellipsis; white-space: nowrap; }
 .tw-term { min-width: 26px; padding: 0 6px; border-radius: 6px; background: var(--c); color: #fff; font-size: 12px; line-height: 1.6; text-align: center; white-space: nowrap; }
 .tw-fresh { padding: 0 7px; border: 1.5px solid var(--c); border-radius: 6px; color: var(--c); font-size: 12px; white-space: nowrap; }
 .tw-chosen { margin-bottom: 3px; color: var(--tw-soft); }
 .tw-card {
-  display: flex; flex-direction: column; width: 153px; min-height: 164px; padding: 8px 10px 10px; border: 0; border-radius: 12px;
+  display: flex; flex-direction: column; width: 156px; min-height: 150px; padding: 8px 10px 10px; border: 1px solid #e3cfae; border-radius: 12px;
   background: var(--tw-paper); color: var(--tw-ink); border-top: 6px solid var(--c); box-shadow: var(--tw-shadow); font: 12.5px/1.35 var(--sans); text-align: left; cursor: pointer;
 }
 .tw-card small { color: var(--tw-soft); }
-.many .tw-card { width: 124px; }
+.many .tw-card { width: 134px; }
 .tw-card b { margin: auto 0; padding: 6px 0; font: 700 15.5px/1.22 var(--tw-font); }
 .tw-card:hover:not(:disabled) { box-shadow: 0 5px 14px #71391b45; }
 .tw-card.up { outline: 3px solid var(--c); }
 .tw-card.mine { padding: 8px 7px 7px; border: 3px dashed var(--c); background: var(--tw-paper); color: var(--tw-ink); }
 .tw-card:disabled { cursor: default; }
+@media (max-width: 1400px) {
+  .tw-build.rooms { grid-template-columns: 205px minmax(0, 1fr); }
+  .rooms .tw-mind { padding: 12px; gap: 9px; } .rooms .tw-mind .tw-face { width: 50px; }
+  .tw-tabs { gap: 5px; padding: 0 12px; } .tw-tab { gap: 7px; padding-inline: 10px; } .tw-tab > span { gap: 3px; }
+  .tw-tabs:has(> :nth-child(4)) small { display: none; }
+  .tw-card { width: 142px; } .many .tw-card { width: 124px; }
+}
 .tw-build, .tw-plan, .tw-done { overflow-wrap: anywhere; }
 .tw-write h3 { font: 700 19px/1.35 var(--tw-font); }
 .tw-write p { font-size: 13px; }

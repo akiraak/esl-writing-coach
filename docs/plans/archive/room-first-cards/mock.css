@@ -1,0 +1,59 @@
+/* 見本の道具（アプリには入らない） */
+#app { height: 100vh; }
+.mock-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; min-height: 46px; padding: 6px 22px; background: #2a2620; color: #fff; font-size: 13px; }
+.mock-tools div { display: flex; gap: 6px; }
+.mock-tools button { padding: 5px 12px; border: 1px solid #8a8175; border-radius: 8px; background: none; color: #fff; font: inherit; cursor: pointer; }
+.mock-tools button[aria-pressed=true] { background: #fff; color: #2a2620; font-weight: 700; }
+.mock-tools button:focus-visible { outline: 3px solid #e0a32e; outline-offset: 2px; }
+.crumb span { color: var(--brand); text-decoration: underline; }
+
+/* ここから、アプリに入れる形 */
+.tw-scene { height: clamp(230px, calc(100vh - 488px), min(30vw, 490px)); }
+.tw-zone.picked .tw-tag, .tw-zone.picked .tw-space { outline: 3px solid #ef922d; }
+.tw-zone.picked .tw-space { background: #fff4c9d9; }
+.tw-build.rooms { grid-template-columns: 250px minmax(0, 1fr); align-items: stretch; padding: 14px 22px 18px; }
+.rooms .tw-mind { align-self: end; height: calc(100% - 40px); }
+.tw-desk { display: flex; flex-direction: column; min-width: 0; }
+.tw-tabs { display: flex; gap: 6px; padding: 0 14px; }
+.tw-tab {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 13px; border: 2px solid #d9bd97; border-bottom: 0;
+  border-radius: 14px 14px 0 0; background: #ead2ae; color: var(--tw-ink); font: 13px/1.4 var(--sans); text-align: left; cursor: pointer;
+}
+.tw-tab b { font-size: 14px; white-space: nowrap; }
+.tw-tab.fresh { border-style: dashed; border-color: #b77644; background: #f8ead2; }
+.tw-tab:hover:not(:disabled, [aria-selected=true]) { background: #f4dfbe; }
+.tw-tab[aria-selected=true] { position: relative; z-index: 1; margin-bottom: -2px; padding: 9px 13px 7px; border: 2px solid #d9bd97; border-bottom: 0; background: var(--tw-paper); box-shadow: inset 0 5px #ef922d; }
+.tw-tab:disabled { cursor: default; background: #e4e7d2; border-color: #b9c6a3; }
+.tw-tab-note { color: var(--tw-soft); font-size: 12px; white-space: nowrap; }
+.tw-ok { margin-left: 7px; color: var(--tw-green); }
+.tw-steps-row { display: flex; gap: 4px; }
+.tw-steps-row i { min-width: 25px; padding: 0 4px; border: 1.5px dashed var(--c); border-radius: 6px; color: var(--c); background: #fffdf6; font: 700 11.5px/1.5 var(--sans); text-align: center; }
+.tw-steps-row i.now { outline: 2.5px solid #ef922d; outline-offset: 1px; }
+.tw-steps-row i.done { border-style: solid; background: var(--c); color: #fff; }
+.tw-panel {
+  display: grid; grid-template-columns: auto minmax(330px, 1fr); gap: 10px 22px; flex: 1; align-content: start; min-height: 232px; padding: 14px 18px 16px;
+  border: 2px solid #d9bd97; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow);
+}
+.tw-panel.only { grid-template-columns: minmax(0, 1fr); }
+.tw-panel.ready { display: flex; align-items: center; justify-content: center; gap: 32px; }
+.tw-panel.ready h3 { font: 700 21px/1.4 var(--tw-font); }
+.tw-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tw-head .tw-term { font-weight: 700; }
+.tw-head span:last-child { overflow: hidden; font: 700 15px/1.4 var(--tw-font); text-overflow: ellipsis; white-space: nowrap; }
+.tw-panel .tw-hand { flex-wrap: nowrap; gap: 10px; }
+.tw-panel .tw-card { width: 156px; min-height: 150px; border: 1px solid #e3cfae; border-top: 6px solid var(--c); }
+.tw-panel .tw-card.mine { border: 3px dashed var(--c); }
+.tw-panel .many .tw-card { width: 134px; }
+.tw-side { display: flex; flex-direction: column; min-width: 0; }
+.tw-pick { margin: auto; color: var(--tw-soft); font-size: 15px; }
+.tw-more { align-self: flex-start; margin-top: auto; }
+.tw-answer .tw-chosen { margin-bottom: 0; }
+.tw-answer h3 { font: 700 19px/1.35 var(--tw-font); }
+.tw-answer > p { color: var(--tw-soft); font-size: 13px; }
+@media (max-width: 1400px) {
+  .tw-tabs { gap: 5px; padding: 0 12px; } .tw-tab { gap: 7px; padding-inline: 10px; } .tw-tab[aria-selected=true] { padding-inline: 10px; } .tw-steps-row { gap: 3px; }
+  .tw-tabs:has(.tw-tab:nth-child(4)) .tw-tab-note { display: none; }
+  .tw-build.rooms { grid-template-columns: 205px minmax(0, 1fr); }
+  .rooms .tw-mind { padding: 12px; gap: 9px; } .rooms .tw-mind .tw-face { width: 50px; }
+  .tw-panel .tw-card { width: 142px; } .tw-panel .many .tw-card { width: 124px; }
+}

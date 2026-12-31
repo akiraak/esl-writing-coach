@@ -473,43 +473,93 @@ function rankedSlots(state: HouseState, random: () => number): HouseSlot[] {
 
 /** 1 回の返事で AI に作らせる質問の数。 */
 export const QUESTIONS_PER_REPLY = 6
-export const HAND_SIZE = 3
+/** 一度に出すカード（自分の質問は別）。 */
+const HAND_SIZE = 3
 
-/** 次の返事で AI に質問を作らせる所。 */
+/** 次の返事で AI に質問を作らせる所。次に開く部屋の分を先にする。 */
 export function slotsToAsk(state: HouseState, random: () => number = Math.random): HouseSlot[] {
-  return rankedSlots(state, random).slice(0, QUESTIONS_PER_REPLY)
+  const last = state.parts.at(-1)
+  const place = nextPlace(state, last === undefined ? null : placeOf(state, partSlot(last)))
+  const ranked = rankedSlots(state, random)
+  const here = ranked.filter((slot) => placeOf(state, slot) === place)
+  // 次の部屋の「なぜ？」は、部屋がそろったときにすぐ要るので落とさない
+  const why = ranked.filter((slot) => slot.card === 'why')
+  const first = [...here.slice(0, QUESTIONS_PER_REPLY - 1), ...why, ...here, ...ranked]
+  return [...new Map(first.map((slot) => [slotKey(slot), slot])).values()].slice(
+    0,
+    QUESTIONS_PER_REPLY,
+  )
+}
+
+/** 部屋・コーナーの番号（0 から。次にできるものも数える）か、反対の声。 */
+export type Place = number | 'other'
+
+/** そのカードに答えた文が入る部屋。看板や仕上げの文は null。 */
+export function placeOf(state: HouseState, { card, target }: Placed): Place | null {
+  if (card === 'but' || card === 'answer') return 'other'
+  if (target === null || !(QUESTION_CARDS.some((c) => c === card) || card === 'own')) return null
+  return handCard(state, { card, target, en: '', ja: '' }).reason
+}
+
+/** タブに出す部屋: できた部屋と、次にできる部屋、反対の声。 */
+export function placesOf(state: HouseState): Place[] {
+  if (state.size === null) return []
+  const count = Math.min(SIZE_RULE[state.size].reasons, reasonsOf(state).length + 1)
+  return [...Array.from({ length: count }, (_, i) => i), 'other']
+}
+
+/** その部屋に要るもの（札）と、もう書いたか。 */
+export function roomTerms(state: HouseState, index: number): { term: string; done: boolean }[] {
+  const reason = reasonsOf(state)[index]
+  const parts = reason === undefined ? [] : [reason, ...contentsOf(state, reason.id)]
+  const done = new Set(parts.map((p) => termOf(state, partSlot(p), p.id)))
+  const terms =
+    state.size === 'one' ? [`S${index + 1}`, `D${index + 1}`] : ['TS', 'S1', 'D1', 'S2', 'D2']
+  return terms.map((term) => ({ term, done: done.has(term) }))
+}
+
+/** 次に開く部屋。今の部屋に足りないものがあればそのまま、無ければ次に要る部屋（全部そろっていれば null）。 */
+export function nextPlace(state: HouseState, current: Place | null): Place | null {
+  if (typeof current === 'number' && roomTerms(state, current).some((t) => !t.done)) return current
+  const slot = nextNeeded(state)
+  return slot === null ? null : placeOf(state, slot)
+}
+
+/** 選んだ部屋の手札。 */
+export interface RoomHand {
+  cards: HouseQuestion[]
+  /** 「ほかの質問」で出せるカードがほかにもあるか。 */
+  more: boolean
 }
 
 /**
- * 出すカード（3 枚まで。種類は重ねない）。足りないものがあれば 1 枚はそれにする。
- * `previous` は「ほかの質問」を押す前のカード（できるだけ別のものを出す）。
+ * 選んだ部屋のカード: detail → 次のサポート（合わせて 3 枚まで。種類は重ねない）→ 自分の質問。
+ * `turn` は「ほかの質問」を押した回数で、detail だけが入れ替わる。
  */
-export function dealHand(
-  state: HouseState,
-  previous: readonly HouseSlot[] = [],
-  random: () => number = Math.random,
-): HouseQuestion[] {
-  const before = new Set(previous.map(slotKey))
+export function roomHand(state: HouseState, place: Place, turn = 0): RoomHand {
   const written = new Set(state.questions.map(slotKey))
-  // 前に出していないもの・AI が文に合わせて作った質問のあるものを先にする
-  const score = (slot: HouseSlot) =>
-    (before.has(slotKey(slot)) ? 2 : 0) + (written.has(slotKey(slot)) ? 0 : 1)
-  const byScore = (slots: readonly HouseSlot[]) =>
-    shuffle(slots, random).sort((a, b) => score(a) - score(b))
-  const hand = byScore(neededSlots(state)[0] ?? []).slice(0, 1)
-  for (const slot of byScore(rankedSlots(state, random))) {
-    if (hand.length >= HAND_SIZE) break
-    if (!hand.some((s) => s.card === slot.card)) hand.push(slot)
-  }
-  return shuffle(hand, random).map((slot) => questionFor(state, slot))
-}
-
-/** 手札のほかにも、出せるカードがあるか。 */
-export function hasOtherCards(state: HouseState, hand: readonly HouseSlot[]): boolean {
-  const shown = new Set(hand.map(slotKey))
-  return QUESTION_CARDS.some((card) =>
-    placesFor(state, card).some((target) => !shown.has(slotKey({ card, target }))),
+  // まだ detail の無いサポートがあれば、先に書いたものから埋める
+  const bare = bareSupports(state).find(
+    (p) => placeOf(state, { card: 'example', target: p.id }) === place,
   )
+  const pick = (cards: readonly HouseCard[]) =>
+    cards.flatMap((card) => {
+      const slots = placesFor(state, card)
+        .map((target) => ({ card, target }))
+        .filter((slot) => placeOf(state, slot) === place)
+        .filter((slot) => !DETAILS.includes(card) || bare === undefined || slot.target === bare.id)
+      return slots.find((slot) => written.has(slotKey(slot))) ?? slots[0] ?? []
+    })
+  // AI が文に合わせて作った質問のあるものを先に出す
+  const details = pick(DETAILS).sort(
+    (a, b) => Number(written.has(slotKey(b))) - Number(written.has(slotKey(a))),
+  )
+  const rest = pick(['why', 'support', 'but', 'answer'])
+  const room = HAND_SIZE - rest.length
+  const more = details.length > room
+  const from = more ? (turn * room) % details.length : 0
+  const shown = [...details.slice(from), ...details.slice(0, from)].slice(0, room)
+  return { cards: [...shown, ...rest, ...pick(['own'])].map((q) => questionFor(state, q)), more }
 }
 
 /** 手札の 1 枚と、答えの文が入る所。 */
@@ -519,13 +569,6 @@ export interface HandCard {
   reason: number | null
   /** 続きになる文（理由のすぐ下に入るなら null）。 */
   under: HousePart | null
-}
-
-/** 手札の箱。1 つの箱 = 1 つのパラグラフ。 */
-export interface HandBox {
-  /** そのパラグラフの始まりの文。null なら、答えると新しいパラグラフができる。 */
-  head: HousePart | null
-  cards: HandCard[]
 }
 
 /** そのカードに答えた文が、どこに入るか。 */
@@ -539,43 +582,6 @@ export function handCard(state: HouseState, question: HouseQuestion): HandCard {
   )
   const under = reasons[reason]?.id === target ? null : (partOf(state, target) ?? null)
   return { question, reason, under }
-}
-
-/** 手札をパラグラフごとの箱に分け、エッセイの順（入る所の順）に並べる。 */
-export function handBoxes(state: HouseState, questions: readonly HouseQuestion[]): HandBox[] {
-  const reasons = reasonsOf(state)
-  // 答えの文は、続きになる文と、その下にもうある文のすぐ後ろに入る
-  const placeOf = ({ question, reason }: HandCard): number => {
-    const { target } = question
-    const root = reason === null ? undefined : reasons[reason]
-    if (root === undefined) return 0
-    const contents = contentsOf(state, root.id)
-    if (target === root.id) return contents.length
-    return contents.findIndex((p) => p.id === target) + contentsOf(state, target).length
-  }
-  const cards = questions
-    .map((question) => handCard(state, question))
-    .sort(
-      (a, b) =>
-        (a.reason ?? reasons.length + 1) - (b.reason ?? reasons.length + 1) ||
-        placeOf(a) - placeOf(b),
-    )
-  const boxes: HandBox[] = []
-  for (const card of cards) {
-    const { reason, question } = card
-    const head =
-      question.card === 'but'
-        ? undefined
-        : reason === null
-          ? only(state, 'but')
-          : state.size === 'one'
-            ? only(state, 'room')
-            : reasons[reason]
-    const box = head === undefined ? undefined : boxes.find((b) => b.head?.id === head.id)
-    if (box === undefined) boxes.push({ head: head ?? null, cards: [card] })
-    else box.cards.push(card)
-  }
-  return boxes
 }
 
 /** 決まった質問の文（AI の質問が無いとき・順番の決まっている文の指示）。 */
@@ -607,7 +613,6 @@ const DEFAULT_QUESTION: Readonly<Record<HouseCard, { en: string; ja: string }>> 
     ja: '主張を別の言葉で言い直して、しめくくろう。',
   },
 }
-
 export function questionFor(state: HouseState, slot: HouseSlot): HouseQuestion {
   if (slot.card === 'own') {
     const guess = partOf(state, slot.target)?.guess ?? ''

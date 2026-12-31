@@ -1,17 +1,18 @@
 import {
   contentsOf,
   type EssaySentence,
-  type HandBox,
   type HandCard,
   type HouseCard,
   type HousePart,
   type HouseState,
-  handCard,
   nextNeeded,
+  type Place,
   partSlot,
+  placeOf,
   RESIDENT_INFO,
   type Resident,
   reasonsOf,
+  roomTerms,
   termOf,
 } from '../../shared/house.js'
 import type { Role } from '../../shared/outline-roles.js'
@@ -84,18 +85,16 @@ export function placeName(state: HouseState, index: number): string {
   return state.size === 'one' ? m.corner(index + 1) : m.room(index + 1)
 }
 
-/** 質問カードの札（役割・新しくできるもの・入る所）。 */
+/** 質問カードの札（役割・新しくできるもの・続きになる文）。 */
 export interface CardLabel {
   term: string
   /** 答えると新しくできるもの（パラグラフ・理由。できないなら空）。 */
   fresh: string
-  /** 部屋・コーナー・反対の声。 */
-  place: string
   /** 続きになる文（無ければ空）。 */
   under: string
 }
 
-export function cardLabel(state: HouseState, { question, reason, under }: HandCard): CardLabel {
+export function cardLabel(state: HouseState, { question, under }: HandCard): CardLabel {
   const m = t().town
   const { card } = question
   const newReason = state.size === 'one' ? m.newReason : m.newParagraph
@@ -103,17 +102,8 @@ export function cardLabel(state: HouseState, { question, reason, under }: HandCa
   return {
     term: termOf(state, question),
     fresh: card === 'but' ? m.newParagraph : card === 'why' ? newReason : '',
-    place: reason === null ? m.otherSide : placeName(state, reason),
     under: under === null ? '' : `› ${state.size === 'one' ? m.parts[under.card] : parent}`,
   }
-}
-
-/** もうあるパラグラフの箱の名前（部屋 1・反対の声）。 */
-export function boxName(state: HouseState, { head, cards }: HandBox): string {
-  const m = t().town
-  if (head?.card === 'room') return m.parts.room
-  const reason = cards[0]?.reason ?? null
-  return reason === null ? m.otherSide : placeName(state, reason)
 }
 
 /** 役割の札。 */
@@ -123,15 +113,18 @@ export const termTag = (term: string) =>
 export const freshTag = (text: string) =>
   text === '' ? null : h('span', { class: 'tw-fresh' }, text)
 
-/** 仕上げに進むのに足りないもの（無ければ null）。 */
-export function todoText(state: HouseState): string | null {
+/** 仕上げに進むのに足りないもの（無ければ null）。選んでいる部屋の分を先に出す。 */
+export function todoText(state: HouseState, chosen: Place | null): string | null {
   const m = t().town
+  const fill = (index: number, term: string) => m.todo(m.todoFill(placeName(state, index), term))
+  if (typeof chosen === 'number') {
+    const here = roomTerms(state, chosen).find((x) => !x.done)
+    if (here !== undefined) return fill(chosen, here.term)
+  }
   const slot = nextNeeded(state)
   if (slot === null) return null
-  const { reason } = handCard(state, { ...slot, en: '', ja: '' })
-  if (reason === null) return m.todo(m.todoAnswer)
-  const place = placeName(state, reason)
-  return m.todo(slot.card === 'why' ? place : m.todoFill(place, termOf(state, slot)))
+  const place = placeOf(state, slot)
+  return typeof place === 'number' ? fill(place, termOf(state, slot)) : m.todo(m.todoAnswer)
 }
 
 /** 比べて変わった所に印を付けた英文。 */

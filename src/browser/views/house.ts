@@ -3,13 +3,9 @@ import {
   canRemove,
   canResize,
   canWrite,
-  dealHand,
   essayOf,
   fixedQuestion,
   guessTarget,
-  HAND_SIZE,
-  type HandBox,
-  type HandCard,
   HOUSE_SIZES,
   type House,
   type HouseCard,
@@ -18,20 +14,24 @@ import {
   type HouseSize,
   type HouseState,
   type HouseWriting,
-  handBoxes,
   handCard,
-  hasOtherCards,
   isWaiting,
   nextFinishing,
+  nextPlace,
+  type Place,
   paragraphCount,
   partOf,
   partSlot,
   phaseOf,
-  placesFor,
+  placeOf,
+  placesOf,
   questionFor,
+  type RoomHand,
   readHouse,
   reasonsOf,
   roleOf,
+  roomHand,
+  roomTerms,
   SIZE_RULE,
   termOf,
 } from '../../shared/house.js'
@@ -53,7 +53,6 @@ import { errorBox, errorText, header, working } from '../ui.js'
 import { STATIC_VIEW, type View } from '../view.js'
 import { building } from './building.js'
 import {
-  boxName,
   cardLabel,
   essayNode,
   essayText,
@@ -210,7 +209,10 @@ function createHouse(
   const { topic } = house
   const name = residentName(topic.resident)
 
-  let hand: HouseQuestion[] = []
+  /** 開いている部屋（null = 全部そろった）と、「ほかの質問」を押した回数。 */
+  let place: Place | null = nextPlace(state, null)
+  let turn = 0
+  let hand: RoomHand = { cards: [], more: false }
   /** 書く文（カードを選ぶ・書き直す・順番の決まっている文）。 */
   let writing: Omit<HouseWriting, 'text'> | null = null
   let text = ''
@@ -226,13 +228,19 @@ function createHouse(
     writing = { card: saved.card, target: saved.target, replaces: saved.replaces }
     text = saved.text
     if (saved.card === 'hook') finishing = true
+    if (saved.replaces === null) place = placeOf(state, saved) ?? place
   }
 
   function setHouse(next: House): void {
     house = next
     state = readHouse(house.records)
-    hand = []
     error = ''
+  }
+
+  /** 今の部屋がそろっていれば、次に要る部屋を開く。 */
+  function moveOn(): void {
+    place = nextPlace(state, place)
+    turn = 0
   }
 
   /** AI を呼ばない変更。 */
@@ -242,6 +250,7 @@ function createHouse(
     draw()
     try {
       setHouse(await run())
+      moveOn()
       writing = null
       text = ''
     } catch (e) {
@@ -266,6 +275,7 @@ function createHouse(
           storeDraft(house.id, null)
           writing = null
           text = ''
+          moveOn()
         }
       }
     } catch (e) {
@@ -296,12 +306,20 @@ function createHouse(
     void wait(track(writeHouse(house.id, { ...writing, text: value }, house.records.length)), value)
   }
 
+  function toFinish(): void {
+    finishing = true
+    writing = null
+    text = ''
+    draw()
+  }
+
   // --- 上の帯 ---------------------------------------------------------------
 
-  function bar(): HTMLElement {
+  /** `ready` = 下の欄に「仕上げへ」を出している（帯には出さない）。 */
+  function bar(ready = false): HTMLElement {
     const phase = phaseOf(state)
     const building = phase !== 'size' && phase !== 'done'
-    const todo = building && state.parts.length > 0 ? todoText(state) : null
+    const todo = building && state.parts.length > 0 ? todoText(state, place) : null
     const other = state.size === 'two' ? 'three' : state.size === 'three' ? 'two' : null
     const resize =
       building && !finishing && other !== null && canResize(state, other)
@@ -318,20 +336,10 @@ function createHouse(
         : null
     // 書き直しに部屋へ戻ったあとは、残りの仕上げか、もう一度読んでもらう所へ進む
     const go =
-      building && !finishing && canFinish(state) && reply === null
+      building && !finishing && canFinish(state) && reply === null && !ready
         ? h(
             'button',
-            {
-              class: 'tw-go',
-              type: 'button',
-              disabled: busy,
-              onclick: () => {
-                finishing = true
-                writing = null
-                text = ''
-                draw()
-              },
-            },
+            { class: 'tw-go', type: 'button', disabled: busy, onclick: toFinish },
             m.finish,
           )
         : null
@@ -449,13 +457,14 @@ function createHouse(
     draw()
   }
 
-  function sceneBox(): HTMLElement {
+  function sceneBox(cards: boolean): HTMLElement {
     const built = reply !== null && reply.reply.text !== ''
     const fresh = built
       ? (reply?.replaces ?? house.records.findLastIndex((r) => r.type === 'write'))
       : null
     const art = building(state, {
       target: writing?.replaces === null ? writing.target : null,
+      picked: cards && typeof place === 'number' ? place : null,
       fresh,
       finishing: finishing && reply === null,
     })
@@ -629,12 +638,80 @@ function createHouse(
       q.card in m.cards ? m.cards[q.card as keyof typeof m.cards] : '',
     )
 
-  function cardButton(card: HandCard, chosen: boolean): HTMLElement {
-    const { question: q } = card
-    const label = cardLabel(state, card)
-    // 部屋の名前は箱に出ている。ワンルームは 1 つの箱に理由が全部入るので、カードにコーナーを出す
-    const place = state.size === 'one' && card.reason !== null ? label.place : ''
-    const fresh = place === '' ? '' : label.fresh
+  /** 開いている部屋の手札を決める。1 枚だけなら、はじめから選んでおく。 */
+  function dealCards(): void {
+    if (writing !== null && !canWrite(state, writing)) writing = null
+    if (place !== null && roomHand(state, place).cards.length === 0) place = nextPlace(state, null)
+    hand = place === null ? { cards: [], more: false } : roomHand(state, place, turn)
+    const isWriting = (q: HouseQuestion) => writing?.card === q.card && writing.target === q.target
+    if (writing !== null && !hand.cards.some(isWriting)) {
+      // 書きかけのカードが手札に無ければ、先頭に出す（読み直したとき）
+      const { card, target } = writing
+      if (target === null || placeOf(state, writing) !== place) writing = null
+      else hand.cards.splice(0, 1, questionFor(state, { card, target }))
+    }
+    const [only, second] = hand.cards
+    if (only !== undefined && second === undefined) {
+      writing = { card: only.card, target: only.target, replaces: null }
+    }
+  }
+
+  /** 部屋のタブ（名前と、`TS S1 D1 S2 D2` の進み）。 */
+  function tab(value: Place, now: string): HTMLElement {
+    const terms = value === 'other' ? [] : roomTerms(state, value)
+    const isNew =
+      value === 'other'
+        ? !state.parts.some((p) => p.card === 'but')
+        : value >= reasonsOf(state).length
+    const label = value === 'other' ? m.otherSide : placeName(state, value)
+    const full = roomHand(state, value).cards.length === 0
+    const color = (term: string) =>
+      term === 'TS' ? 'tw-ts' : term.startsWith('S') ? 'tw-rs' : 'tw-ex'
+    return h(
+      'button',
+      {
+        type: 'button',
+        class: isNew ? 'tw-tab fresh' : 'tw-tab',
+        'aria-pressed': String(value === place),
+        disabled: busy || full,
+        onclick: () => {
+          if (value === place) return
+          // 部屋を替えても、書きかけの文は残す
+          place = value
+          turn = 0
+          writing = null
+          error = ''
+          draw()
+        },
+      },
+      h(
+        'b',
+        {},
+        isNew ? `＋ ${label}` : label,
+        full ? h('span', { class: 'tw-ok', role: 'img', 'aria-label': m.roomDone }, ' ✓') : null,
+      ),
+      value === 'other'
+        ? isNew
+          ? h('small', {}, m.optional)
+          : null
+        : h(
+            'span',
+            {},
+            ...terms.map(({ term, done }) =>
+              h(
+                'i',
+                {
+                  class: `${color(term)}${done ? ' done' : ''}${value === place && term === now ? ' now' : ''}`,
+                },
+                term,
+              ),
+            ),
+          ),
+    )
+  }
+
+  function cardButton(q: HouseQuestion, chosen: boolean): HTMLElement {
+    const label = cardLabel(state, handCard(state, q))
     return h(
       'button',
       {
@@ -650,100 +727,111 @@ function createHouse(
         },
       },
       h('small', {}, cardKind(q), termTag(label.term)),
-      place === '' && label.under === ''
-        ? null
-        : h('small', {}, freshTag(fresh), [place, label.under].filter((x) => x !== '').join(' ')),
+      label.under === '' ? null : h('small', {}, label.under),
       h('b', { lang: 'en' }, q.en),
       h('span', { lang: 'ja' }, q.ja),
-    )
-  }
-
-  /** 1 つのパラグラフの箱（点線 = 答えると新しくできる）。 */
-  function handBox(box: HandBox, isChosen: (q: HouseQuestion) => boolean): HTMLElement | null {
-    const { head, cards } = box
-    const [first] = cards
-    if (first === undefined) return null
-    const name = boxName(state, box)
-    return h(
-      'section',
-      {
-        class: head === null ? `tw-box fresh ${cardRole(first.question)}` : 'tw-box tw-ts',
-        'aria-label': head === null ? `${m.newParagraph}: ${name}` : name,
-      },
-      head === null
-        ? h('h3', {}, `＋ ${m.newParagraph}`)
-        : h('h3', {}, termTag(termOf(state, partSlot(head), head.id)), name),
-      head === null
-        ? h('p', {}, name)
-        : h('p', { class: 'tw-box-text', lang: 'en', title: head.text }, head.text),
-      h('div', {}, ...cards.map((card) => cardButton(card, isChosen(card.question)))),
     )
   }
 
   /** 書く欄の上に出す、選んだカードの札。 */
   function chosenHead(q: HouseQuestion): HTMLElement {
     const card = handCard(state, q)
-    const { term, fresh, place, under } = cardLabel(state, card)
+    const { term, fresh } = cardLabel(state, card)
     return h(
       'div',
       { class: `tw-chosen ${cardRole(q)}` },
       cardKind(q),
       termTag(term),
       freshTag(fresh),
-      under === '' ? place : `${place} ${under}`,
       card.under === null ? null : h('q', { lang: 'en', title: card.under.text }, card.under.text),
     )
   }
 
+  /** 部屋を選び、その部屋のカードに答える。 */
   function cardsDesk(): HTMLElement[] {
-    if (hand.length === 0) hand = dealHand(state)
-    // 自分の質問は、新しい部屋の 1 枚だけ（使うと、前の部屋の分が出る）
-    const own = placesFor(state, 'own')
-      .slice(-1)
-      .map((target) => questionFor(state, { card: 'own', target }))
-    // 書きかけのカードが手札に無ければ足す（読み直したとき）
-    if (writing !== null && writing.target !== null && writing.replaces === null) {
-      const { card, target } = writing
-      const shown = [...hand, ...own].some((q) => q.card === card && q.target === target)
-      if (!shown) hand = [questionFor(state, { card, target }), ...hand.slice(0, 2)]
+    const { cards, more } = hand
+    const chosen = cards.find((q) => writing?.card === q.card && writing.target === q.target)
+    const now = chosen === undefined ? '' : termOf(state, chosen)
+    const tabs = h(
+      'div',
+      { class: 'tw-tabs', role: 'group', 'aria-label': m.rooms },
+      ...placesOf(state).map((value) => tab(value, now)),
+    )
+    const work = (...body: (HTMLElement | null)[]) => [
+      mind(),
+      h('div', { class: 'tw-work' }, tabs, ...body),
+    ]
+    // 全部の部屋がそろったとき
+    if (place === null) {
+      // まだ書き足せる所（いっぱいの部屋は選べない）
+      const open = placesOf(state).filter((x) => roomHand(state, x).cards.length > 0)
+      const note = open.some((x) => x !== 'other')
+        ? m.readyRooms
+        : open.length > 0
+          ? m.readyOther
+          : ''
+      return work(
+        h(
+          'div',
+          { class: 'tw-panel ready' },
+          h('div', {}, h('h3', {}, m.ready), note === '' ? null : h('p', {}, note)),
+          h(
+            'button',
+            { class: 'tw-go', type: 'button', disabled: busy, onclick: toFinish },
+            m.finish,
+          ),
+          error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
+        ),
+      )
     }
-    const chosen = writing
-    const isChosen = (q: HouseQuestion) => chosen?.card === q.card && chosen.target === q.target
-    const cards = [...hand, ...own]
-    const picked = cards.find(isChosen)
-    // 全部の部屋がいっぱいのとき
-    if (cards.length === 0) {
-      return [mind(), h('div', { class: 'tw-write' }, h('h3', {}, m.full))]
-    }
-    const others = hasOtherCards(state, hand)
+    const head =
+      place === 'other' ? state.parts.find((p) => p.card === 'but') : reasonsOf(state)[place]
+    const others = more
       ? link(m.otherCards, () => {
-          hand = dealHand(state, hand)
-          if (writing?.card !== 'own') writing = null
+          turn += 1
+          writing = null
           draw()
         })
       : null
-    return [
-      mind(),
+    const only = cards.length === 1
+    return work(
       h(
         'div',
-        { class: cards.length > HAND_SIZE ? 'tw-hand many' : 'tw-hand' },
-        ...handBoxes(state, cards).map((box) => handBox(box, isChosen)),
+        { class: only ? 'tw-panel only' : 'tw-panel' },
+        head === undefined
+          ? null
+          : h(
+              'p',
+              { class: `tw-head ${roleClass(roleOf(state, partSlot(head)))}` },
+              termTag(termOf(state, partSlot(head), head.id)),
+              h('span', { lang: 'en', title: head.text }, head.text),
+            ),
+        // 1 枚だけのときは、カードを出さずに書く欄を開く
+        only
+          ? null
+          : h(
+              'div',
+              { class: cards.length > 3 ? 'tw-hand many' : 'tw-hand' },
+              ...cards.map((q) => cardButton(q, q === chosen)),
+            ),
+        chosen === undefined
+          ? h(
+              'div',
+              { class: 'tw-write' },
+              h('p', { class: 'tw-pick' }, m.pick),
+              others === null ? null : h('div', { class: 'tw-foot' }, others),
+              error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
+            )
+          : writer({
+              title: chosen.en,
+              head: chosenHead(chosen),
+              note: only ? chosen.ja : '',
+              noteLang: 'ja',
+              button: m.submit,
+              links: others === null ? [] : [others],
+            }),
       ),
-      picked === undefined
-        ? h(
-            'div',
-            { class: 'tw-write' },
-            h('p', {}, m.pick),
-            others === null ? null : h('div', { class: 'tw-foot' }, others),
-            error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
-          )
-        : writer({
-            title: picked.en,
-            head: chosenHead(picked),
-            button: m.submit,
-            links: others === null ? [] : [others],
-          }),
-    ]
+    )
   }
 
   function rewriteDesk(part: number): HTMLElement[] {
@@ -962,6 +1050,14 @@ function createHouse(
 
   // --- 描く -----------------------------------------------------------------
 
+  /** カードを選ぶ所か（返事・書き直し・予想・順番の決まっている文ではない）。 */
+  function isPicking(): boolean {
+    if (reply !== null || (writing !== null && writing.replaces !== null)) return false
+    const phase = phaseOf(state)
+    if (phase === 'opinion' || phase === 'room' || phase === 'guess') return false
+    return !(finishing && canFinish(state) && nextFinishing(state) !== null)
+  }
+
   function desk(current: HouseState): HTMLElement[] {
     if (reply !== null) return replyDesk(reply)
     if (writing !== null && writing.replaces !== null) return rewriteDesk(writing.replaces)
@@ -999,12 +1095,14 @@ function createHouse(
       replace(main, retellPage())
       return
     }
+    const picking = isPicking()
+    if (picking) dealCards()
     const body = desk(state)
     replace(
       main,
-      bar(),
-      sceneBox(),
-      h('div', { class: body.length > 2 ? 'tw-desk tw-build three' : 'tw-desk tw-build' }, ...body),
+      bar(picking && place === null),
+      sceneBox(picking),
+      h('div', { class: picking ? 'tw-build rooms' : 'tw-build' }, ...body),
     )
     const list = main.querySelector('.tw-plan')
     const now = list?.querySelector('.now')

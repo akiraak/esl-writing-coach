@@ -6,10 +6,8 @@ import {
   canResize,
   canWrite,
   contentsOf,
-  dealHand,
   essayOf,
   guessTarget,
-  HAND_SIZE,
   HOUSE_SIZES,
   type House,
   type HouseCard,
@@ -17,22 +15,26 @@ import {
   type HouseRecord,
   type HouseSize,
   type HouseState,
-  handBoxes,
   handCard,
-  hasOtherCards,
   isLit,
   needsHouseTopics,
   nextFinishing,
   nextNeeded,
+  nextPlace,
+  type Place,
   paragraphCount,
   parseHouseRecords,
   parseHouseTopic,
   partSlot,
   phaseOf,
+  placeOf,
   placesFor,
+  placesOf,
   questionFor,
   readHouse,
   reasonsOf,
+  roomHand,
+  roomTerms,
   SIZE_RULE,
   slotsToAsk,
   termOf,
@@ -102,6 +104,7 @@ const FULL: HouseRecord[] = [
 function build(value: HouseSize, random: () => number, greedy: boolean) {
   const records: HouseRecord[] = [size(value)]
   let state = readHouse(records)
+  let place: Place | null = null
   const push = (record: HouseRecord) => {
     records.push(record)
     state = readHouse(records)
@@ -117,31 +120,23 @@ function build(value: HouseSize, random: () => number, greedy: boolean) {
     else if (phase === 'guess') {
       push(guess(guessTarget(state)?.id ?? -1, random() < 0.5 ? 'Why?' : ''))
     } else if (phase === 'cards') {
-      const hand = dealHand(state, [], random)
-      assert.equal(new Set(hand.map((q) => q.card)).size, hand.length)
-      assert.ok(hand.length <= HAND_SIZE)
-      const own = placesFor(state, 'own')
-      checkBoxes(records, state, [
-        ...hand,
-        ...own.map((target) => questionFor(state, { card: 'own', target })),
-      ])
-      if (canFinish(state) && (!greedy || hand.length + own.length === 0)) put('hook', null)
+      checkHands(records, state)
+      const open = placesOf(state).filter((x) => roomHand(state, x).cards.length > 0)
+      if (canFinish(state) && (!greedy || open.length === 0)) put('hook', null)
       else {
-        assert.ok(hand.length > 0, `${value}: 行き止まり`)
-        // 最短では、足りないものだけを置く
+        assert.ok(open.length > 0, `${value}: 行き止まり`)
+        // 最短では、いつも開いている部屋で足りないものだけを置く。`greedy` では部屋もカードも選び直す
+        place = nextPlace(state, place)
         const needed = nextNeeded(state)
-        const chosen = greedy ? hand[Math.floor(random() * hand.length)] : needed
-        // 足りないものがあれば、手札の 1 枚は必ずどれかを埋める（detail なら、まだ無いサポートの）
-        if (needed !== null) {
-          const detail = ['example', 'who', 'number'].includes(needed.card)
-          assert.ok(
-            hand.some((q) =>
-              detail ? contentsOf(state, q.target).length === 0 : q.card === needed.card,
-            ),
-          )
-        }
-        if (greedy && own.length > 0 && random() < 0.3) put('own', own[0] ?? null)
-        else put(chosen?.card ?? 'why', chosen?.target ?? null)
+        assert.equal(place === null, needed === null)
+        if (greedy) {
+          if (place === null || random() < 0.4) {
+            place = open[Math.floor(random() * open.length)] ?? 'other'
+          }
+          const { cards } = roomHand(state, place, Math.floor(random() * 4))
+          const card = cards[Math.floor(random() * cards.length)]
+          put(card?.card ?? 'why', card?.target ?? null)
+        } else put(needed?.card ?? 'why', needed?.target ?? null)
       }
     } else if (phase === 'finishing') put(nextFinishing(state) ?? 'hook', null)
     else break
@@ -149,27 +144,38 @@ function build(value: HouseSize, random: () => number, greedy: boolean) {
   assert.equal(phaseOf(state), 'retell')
   return { records, state }
 }
-/** 箱の並びと点線が、答えを建てたときのエッセイのとおりか。 */
-function checkBoxes(records: HouseRecord[], state: HouseState, questions: HouseQuestion[]) {
-  const boxes = handBoxes(state, questions)
-  const cards = boxes.flatMap((b) => b.cards.map((c) => c.question))
-  assert.equal(cards.length, questions.length)
-  assert.deepEqual(new Set(cards), new Set(questions))
-  const paragraphs = essayOf(state).length
-  let last = -1
-  for (const box of boxes) {
-    for (const { question } of box.cards) {
-      const after = essayOf(readHouse([...records, write(question.card, question.target)]))
-      const paragraph = after.findIndex((p) => p.some((s) => s.id === records.length))
-      const sentence = after[paragraph]?.findIndex((s) => s.id === records.length) ?? -1
-      assert.equal(after.length, paragraphs + (box.head === null ? 1 : 0), question.card)
-      if (box.head !== null) assert.equal(after[paragraph]?.[0]?.id, box.head.id)
-      // 塀が無い今の家での順番（パラグラフ → 文）。後ろに入るものほど大きい
-      const place = (question.card === 'but' ? 99 : paragraph) * 100 + sentence
-      assert.ok(place >= last, `${question.card}: ${place} < ${last}`)
-      last = place
+/** どの部屋の手札も、答えがその部屋のパラグラフに入り、足りないものを埋めるカードを含むか。 */
+function checkHands(records: HouseRecord[], state: HouseState) {
+  const reasons = reasonsOf(state)
+  for (const place of placesOf(state)) {
+    for (const turn of [0, 1, 2]) {
+      const { cards, more } = roomHand(state, place, turn)
+      assert.equal(new Set(cards.map((q) => q.card)).size, cards.length)
+      assert.ok(cards.filter((q) => q.card !== 'own').length <= 3)
+      if (more) assert.ok(cards.length >= 3)
+      for (const q of cards) {
+        assert.ok(canWrite(state, { card: q.card, target: q.target, replaces: null }))
+        assert.equal(placeOf(state, q), place)
+        const after = readHouse([...records, write(q.card, q.target)])
+        if (typeof place === 'number') {
+          const reason = reasonsOf(after)[place]
+          assert.ok(reason !== undefined)
+          const ids = [reason.id, ...contentsOf(after, reason.id).map((p) => p.id)]
+          assert.ok(ids.includes(records.length), `${q.card} → ${place}`)
+          if (reasons[place] !== undefined) assert.equal(reason.id, reasons[place]?.id)
+        } else
+          assert.ok(after.parts.at(-1)?.card === 'but' || after.parts.at(-1)?.card === 'answer')
+      }
+      // 部屋に足りないものがあれば、どれかのカードがその 1 つを埋める
+      if (typeof place !== 'number') continue
+      const left = roomTerms(state, place).filter((t) => !t.done)
+      if (left.length > 0) {
+        assert.ok(cards.some((q) => left.some((t) => t.term === termOf(state, q))))
+      }
     }
   }
+  const next = nextPlace(state, null)
+  if (next !== null) assert.ok(roomHand(state, next).cards.length > 0)
 }
 /** 本論のパラグラフごとの札（`TS S1 D1 S2 D2`）。 */
 const bodyTerms = (state: HouseState) =>
@@ -339,7 +345,11 @@ describe('エッセイの街の決まり', () => {
     const state = readHouse(records)
     assert.equal(canFinish(state), false)
     assert.deepEqual(placesFor(state, 'but'), [])
-    assert.ok(dealHand(state).some((q) => q.card === 'answer' && q.target === 14))
+    assert.equal(nextPlace(state, null), 'other')
+    assert.deepEqual(
+      roomHand(state, 'other').cards.map((q) => [q.card, q.target]),
+      [['answer', 14]],
+    )
     assert.equal(paragraphCount(state), 5)
     assert.ok(canFinish(readHouse([...records, write('answer', 14)])))
   })
@@ -385,54 +395,82 @@ describe('エッセイの街の決まり', () => {
     }
   })
 
-  it('「ほかの質問」では、できるだけ別のカードを出す', () => {
+  it('質問は、次に開く部屋の分を先に作らせる', () => {
+    // 部屋 2 のサポート（8）を書いたところ。部屋 1 にも S2 が足りないが、部屋 2 の分が先
     const state = readHouse(TWO)
-    const first = dealHand(state, [], seeded(5))
-    const second = dealHand(state, first, seeded(6))
-    const key = (q: HouseQuestion) => `${q.card}:${q.target}`
-    assert.ok(second.every((q) => !first.map(key).includes(key(q))))
-    assert.ok(hasOtherCards(state, first))
-    // 部屋ができたばかりなら、サポート・次の部屋・反対の声の 3 枚で全部
-    const fresh = readHouse(TWO.slice(0, 4))
-    assert.ok(!hasOtherCards(fresh, dealHand(fresh)))
+    for (let seed = 0; seed < 20; seed++) {
+      const slots = slotsToAsk(state, seeded(seed))
+      const here = slots.filter((s) => placeOf(state, s) === 1)
+      assert.equal(here.length, 5)
+      assert.deepEqual(slots.slice(0, 5), here)
+    }
   })
 
-  it('手札はパラグラフごとの箱に入り、家具の続きと新しい部屋が分かる', () => {
-    const q = (card: HouseCard, target: number) => ({ card, target, en: '', ja: '' })
-    const state = readHouse(TWO.slice(0, 5))
-    const boxes = handBoxes(state, [q('but', 1), q('why', 1), q('support', 2), q('so', 4)])
+  it('手札は選んだ部屋のカードだけ: detail 2 枚 + 次のサポート。「ほかの質問」は detail を入れ替える', () => {
+    const cards = (state: HouseState, place: Place, turn = 0) =>
+      roomHand(state, place, turn).cards.map((q) => `${termOf(state, q)} ${q.card}`)
+    const state = readHouse(TWO)
+    assert.deepEqual(placesOf(state), [0, 1, 'other'])
+    // 部屋 1 は S1 D1 まで: サポートと自分の質問だけ
+    assert.deepEqual(cards(state, 0), ['S2 support', 'S2 own'])
+    assert.deepEqual(cards(state, 1), ['D1 example', 'D1 who', 'S2 support'])
+    assert.deepEqual(cards(state, 1, 1), ['D1 number', 'D1 so', 'S2 support'])
+    assert.deepEqual(cards(state, 1, 2), cards(state, 1))
+    assert.ok(roomHand(state, 1).more)
+    assert.ok(!roomHand(state, 0).more)
+    assert.deepEqual(cards(state, 'other'), [' but'])
+    assert.equal(handCard(state, questionFor(state, { card: 'so', target: 8 })).under?.id, 8)
+    // 次にできる部屋は「なぜ？」の 1 枚だけ
+    const early = readHouse(TWO.slice(0, 5))
+    assert.deepEqual(cards(early, 1), ['TS why'])
+    // AI が文に合わせて作った質問は先に出す
+    const made = { card: 'so', target: 8, en: 'What can you buy?', ja: '' } as const
+    const asked = readHouse([...TWO, write('number', 8), { at, type: 'remove', target: 9 }])
+    asked.questions.push(made)
+    assert.deepEqual(cards(asked, 1), ['D1 so', 'D1 example', 'S2 support'])
+  })
+
+  it('detail の無いサポートが 2 つあれば、先のサポートから埋める', () => {
+    const state = readHouse([...TWO.slice(0, 5), write('support', 2)])
     assert.deepEqual(
-      boxes.map((b) => [b.head?.id ?? null, b.cards.map((c) => termOf(state, c.question))]),
+      roomHand(state, 0).cards.map((q) => q.target),
+      [4, 4, 4],
+    )
+  })
+
+  it('部屋は足りないものがある間は動かず、そろったら次に要る部屋へ', () => {
+    const state = readHouse(TWO)
+    assert.equal(nextPlace(state, null), 1)
+    // 部屋 1 を自分で選んだら、S2 と D2 がそろうまで部屋 1
+    assert.equal(nextPlace(state, 0), 0)
+    const half = readHouse([...TWO, write('support', 2)])
+    assert.equal(nextPlace(half, 0), 0)
+    const full = readHouse([...TWO, write('support', 2), write('who', 9)])
+    assert.equal(nextPlace(full, 0), 1)
+    assert.deepEqual(
+      roomTerms(full, 0).map((t) => t.done),
+      [true, true, true, true, true],
+    )
+    assert.equal(nextPlace(readHouse(FULL), 0), null)
+    assert.equal(nextPlace(readHouse(FULL), 'other'), null)
+  })
+
+  it('ワンルームは、コーナーを部屋と同じように選ぶ', () => {
+    const base = [size('one'), write('opinion', null), write('room', 1), write('why', 2)]
+    const state = readHouse(base)
+    assert.deepEqual(placesOf(state), [0, 1, 'other'])
+    assert.deepEqual(
+      roomTerms(state, 0).map((t) => [t.term, t.done]),
       [
-        [2, ['D1', 'S2']],
-        [null, ['TS']],
-        [null, ['']],
+        ['S1', true],
+        ['D1', false],
       ],
     )
-    assert.equal(handCard(state, q('so', 4)).under?.id, 4)
-    assert.equal(handCard(state, q('support', 2)).under, null)
-    assert.equal(handCard(state, q('why', 1)).reason, 1)
-    const fence = readHouse([...TWO, write('but', 1)])
-    assert.equal(handBoxes(fence, [q('answer', 9)])[0]?.head?.id, 9)
-  })
-
-  it('ワンルームの理由は、同じパラグラフの箱に入る', () => {
-    const state = readHouse([
-      size('one'),
-      write('opinion', null),
-      write('room', 1),
-      write('why', 2),
-    ])
-    const boxes = handBoxes(state, [
-      { card: 'why', target: 2, en: '', ja: '' },
-      { card: 'example', target: 3, en: '', ja: '' },
-    ])
-    assert.equal(boxes.length, 1)
-    assert.equal(boxes[0]?.head?.card, 'room')
     assert.deepEqual(
-      boxes[0]?.cards.map((c) => termOf(state, c.question)),
-      ['D1', 'S2'],
+      roomHand(state, 1).cards.map((q) => [q.card, termOf(state, q)]),
+      [['why', 'S2']],
     )
+    assert.equal(nextPlace(readHouse([...base, write('example', 3)]), 0), 1)
   })
 
   it('大きさは、書き始めたら 2 部屋 ⇔ 3 部屋だけ', () => {

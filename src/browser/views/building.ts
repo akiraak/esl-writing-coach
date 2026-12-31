@@ -8,11 +8,13 @@ import { furniture, plot } from './town-art.js'
 interface Drawing {
   fresh: number | null
   target: number | null
+  /** 選んでいる部屋（0 から）。 */
+  picked: number | null
   finishing: boolean
 }
 
 /** 断面の各部品と設計図は、同じ記録番号で結ぶ。 */
-export function building(state: HouseState, { fresh, target, finishing }: Drawing) {
+export function building(state: HouseState, { fresh, target, picked, finishing }: Drawing) {
   const m = t().town
   const part = (p: HousePart, kind: string, child?: Node | string) => {
     const el = h('span', { class: `tw-piece ${kind}`, 'data-part': p.id, title: p.text }, child)
@@ -33,7 +35,7 @@ export function building(state: HouseState, { fresh, target, finishing }: Drawin
     const row = h('div', { class: one ? 'tw-rooms corners' : 'tw-rooms' })
     rooms.forEach(({ reason, items, light }, i) => {
       const label = placeName(state, i)
-      const room = h('div', { class: 'tw-zone' })
+      const room = h('div', { class: i === picked ? 'tw-zone picked' : 'tw-zone' })
       if (!reason) room.append(h('b', { class: 'tw-space' }, label))
       else {
         const floor = h('div', { class: 'tw-floor' })
