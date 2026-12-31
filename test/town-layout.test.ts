@@ -71,12 +71,13 @@ function part(id: number, card: HousePart['card'], parent: number | null = null)
 }
 
 describe('部屋の断面', () => {
-  it('ワンルームは理由を3つ書いたときだけ3コーナーになる', () => {
+  it('ワンルームは、はじめから3コーナー', () => {
     const state = readHouse([{ type: 'size', size: 'one', at: '' }])
-    state.parts.push(part(1, 'why'), part(2, 'why'))
-    assert.equal(roomsOf(state).length, 2)
-    state.parts.push(part(3, 'why'))
-    assert.equal(roomsOf(state).length, 3)
+    state.parts.push(part(1, 'why'))
+    assert.deepEqual(
+      roomsOf(state).map((room) => room.reason?.id),
+      [1, undefined, undefined],
+    )
   })
 
   it('例に続けた明かりも同じ部屋に置き、まだ書いていない部屋は空ける', () => {

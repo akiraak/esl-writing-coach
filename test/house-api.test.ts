@@ -152,11 +152,19 @@ describe('街の API', () => {
       // 同じ部屋の予想は 1 回だけ
       assert.equal((await call('POST', `/${id}/guess`, { target: room })).error, 'not_allowed')
       turns = guess.house.records.length
-      await put('example', room)
+      if (i === 0) {
+        // 予想した質問の答えは、サポートの 1 つになる
+        const own = await put('own', room)
+        assert.equal((await turn(id, 'example', room, turns)).error, 'not_allowed')
+        turns = (await call('DELETE', `/${id}/turns/${own}`)).house.records.length
+      }
+      for (const detail of ['example', 'number'] as const) {
+        // サポートと detail がそろうまで、仕上げは書けない
+        assert.equal((await turn(id, 'hook', null, turns)).error, 'not_allowed')
+        await put(detail, await put('support', room))
+      }
       rooms.push(room)
     }
-    const extra = await put('own', rooms[0] ?? null)
-    turns = (await call('DELETE', `/${id}/turns/${extra}`)).house.records.length
     assert.equal((await call('DELETE', `/${id}/turns/${rooms[0]}`)).error, 'not_allowed')
     assert.equal((await call('POST', `/${id}/finish`)).error, 'not_allowed')
     assert.equal((await call('POST', `/${id}/move-in`)).error, 'not_allowed')

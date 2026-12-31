@@ -38,12 +38,11 @@ export function streetsOf(houses: readonly House[], seated: readonly number[] = 
   }
 }
 
-/** 断面の左から順に。ワンルームだけは必要になったときに 3 つ目のコーナーを作る。 */
+/** 断面の左から順に（部屋・コーナー）。 */
 export function roomsOf(state: HouseState) {
   const size = state.size ?? 'two'
   const reasons = reasonsOf(state)
-  const count = size === 'one' ? Math.max(SIZE_RULE.one.min, reasons.length) : SIZE_RULE[size].max
-  return Array.from({ length: count }, (_, i) => {
+  return Array.from({ length: SIZE_RULE[size].reasons }, (_, i) => {
     const reason = reasons[i]
     const items = reason ? contentsOf(state, reason.id) : []
     return { reason, items, light: items.find((item) => item.card === 'so') }

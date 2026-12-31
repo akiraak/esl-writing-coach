@@ -6,11 +6,12 @@ import {
   type HouseCard,
   type HousePart,
   type HouseState,
-  placesFor,
+  handCard,
+  nextNeeded,
+  partSlot,
   RESIDENT_INFO,
   type Resident,
   reasonsOf,
-  SIZE_RULE,
   termOf,
 } from '../../shared/house.js'
 import type { Role } from '../../shared/outline-roles.js'
@@ -60,9 +61,9 @@ export function planRows(state: HouseState): PlanRow[] {
     return parent === undefined || parent.card === 'why' ? 0 : 1 + depthOf(parent)
   }
   const rooms = reasonsOf(state).flatMap((reason, i) => [
-    row(reason, placeName(state, i), termOf('why', state.size, i), one ? 1 : 0),
+    row(reason, placeName(state, i), termOf(state, partSlot(reason), reason.id), one ? 1 : 0),
     ...contentsOf(state, reason.id).map((p) =>
-      row(p, m.parts[p.card], termOf(p.card, state.size, i), depthOf(p) + (one ? 2 : 1)),
+      row(p, m.parts[p.card], termOf(state, partSlot(p), p.id), depthOf(p) + (one ? 2 : 1)),
     ),
   ])
   return [
@@ -90,7 +91,7 @@ export interface CardLabel {
   fresh: string
   /** 部屋・コーナー・反対の声。 */
   place: string
-  /** 続きになる家具（無ければ空）。 */
+  /** 続きになる文（無ければ空）。 */
   under: string
 }
 
@@ -98,11 +99,12 @@ export function cardLabel(state: HouseState, { question, reason, under }: HandCa
   const m = t().town
   const { card } = question
   const newReason = state.size === 'one' ? m.newReason : m.newParagraph
+  const parent = under === null ? '' : termOf(state, partSlot(under), under.id)
   return {
-    term: termOf(card, state.size, reason),
+    term: termOf(state, question),
     fresh: card === 'but' ? m.newParagraph : card === 'why' ? newReason : '',
     place: reason === null ? m.otherSide : placeName(state, reason),
-    under: under === null ? '' : `› ${m.parts[under.card]}`,
+    under: under === null ? '' : `› ${state.size === 'one' ? m.parts[under.card] : parent}`,
   }
 }
 
@@ -124,13 +126,12 @@ export const freshTag = (text: string) =>
 /** 仕上げに進むのに足りないもの（無ければ null）。 */
 export function todoText(state: HouseState): string | null {
   const m = t().town
-  if (state.size === null) return null
-  if (placesFor(state, 'answer').length > 0) return m.todo(m.todoAnswer)
-  const reasons = reasonsOf(state)
-  const empty = reasons.findIndex((r) => contentsOf(state, r.id).length === 0)
-  if (empty >= 0) return m.todo(m.todoFill(placeName(state, empty)))
-  if (reasons.length < SIZE_RULE[state.size].min) return m.todo(placeName(state, reasons.length))
-  return null
+  const slot = nextNeeded(state)
+  if (slot === null) return null
+  const { reason } = handCard(state, { ...slot, en: '', ja: '' })
+  if (reason === null) return m.todo(m.todoAnswer)
+  const place = placeName(state, reason)
+  return m.todo(slot.card === 'why' ? place : m.todoFill(place, termOf(state, slot)))
 }
 
 /** 比べて変わった所に印を付けた英文。 */

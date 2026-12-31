@@ -12,20 +12,30 @@ import type { Role } from './outline-roles.js'
 export const HOUSE_SIZES = ['one', 'two', 'three'] as const
 export type HouseSize = (typeof HOUSE_SIZES)[number]
 
-/** 大きさごとの決まり。`cap` は 1 つの理由（部屋・コーナー）に入る家具と明かりの数。 */
+/**
+ * 大きさごとの決まり。`reasons` は理由（部屋・コーナー）の数、`cap` は 1 つの理由に入る文の数。
+ * 授業の数に合わせてある: 本論が 1 つならサポート 3 つ（= コーナー）、2 つ以上ならそれぞれに 2 つ（`SUPPORTS`）。
+ */
 export const SIZE_RULE: Readonly<
-  Record<HouseSize, { min: number; max: number; cap: number; paragraphs: number }>
+  Record<HouseSize, { reasons: number; cap: number; paragraphs: number }>
 > = {
-  one: { min: 2, max: 3, cap: 2, paragraphs: 3 },
-  two: { min: 2, max: 2, cap: 4, paragraphs: 4 },
-  three: { min: 3, max: 3, cap: 4, paragraphs: 5 },
+  one: { reasons: 3, cap: 2, paragraphs: 3 },
+  two: { reasons: 2, cap: 4, paragraphs: 4 },
+  three: { reasons: 3, cap: 4, paragraphs: 5 },
 }
 
-/** 書く文の種類。`room` はワンルームの部屋の文（TS）、`own` は自分で予想した質問の答え。 */
+/** 2・3 部屋の家の、1 部屋のサポートの数。どのサポートにも detail が 1 つ付く。 */
+const SUPPORTS = 2
+
+/**
+ * 書く文の種類。`room` はワンルームの部屋の文（TS）、`support` は 2・3 部屋の家で部屋の文を支える点（S）、
+ * `own` は自分で予想した質問の答え。
+ */
 export const HOUSE_CARDS = [
   'opinion',
   'room',
   'why',
+  'support',
   'example',
   'who',
   'number',
@@ -40,8 +50,19 @@ export const HOUSE_CARDS = [
 export type HouseCard = (typeof HOUSE_CARDS)[number]
 
 /** 質問カードとして選ぶもの（ほかは順番が決まっている）。 */
-const QUESTION_CARDS = ['why', 'example', 'who', 'number', 'so', 'but', 'answer'] as const
+const QUESTION_CARDS = [
+  'why',
+  'support',
+  'example',
+  'who',
+  'number',
+  'so',
+  'but',
+  'answer',
+] as const
 const FURNITURE: readonly HouseCard[] = ['example', 'who', 'number', 'own']
+/** 2・3 部屋の家で、サポートの下に置くもの。 */
+const DETAILS: readonly HouseCard[] = ['example', 'who', 'number', 'so']
 const FINISHING = ['hook', 'thesis', 'conclusion'] as const
 
 /** 家具の絵（AI が中身に合わせて選ぶ。合うものが無ければ `frame`）。 */
@@ -270,7 +291,34 @@ export function readHouse(records: readonly HouseRecord[]): HouseState {
       state.retell = null
     } else applyWriting(state, id, record)
   }
+  if (state.size !== 'one') nestDetails(state)
   return state
+}
+
+/**
+ * 2・3 部屋の家は 2026-12-30 まで、例や明かりも部屋にすぐ置けた。そのころの文を、サポートと detail に読み替える:
+ * すぐ前のサポートに detail がまだ無ければその detail、あればサポートにする。エッセイの文の順は変わらない。
+ */
+function nestDetails(state: HouseState): void {
+  for (const room of reasonsOf(state)) {
+    let last: HousePart | undefined
+    let supports = 0
+    for (const part of childrenOf(state, room.id)) {
+      const loose = DETAILS.includes(part.card) && childrenOf(state, part.id).length === 0
+      if (
+        loose &&
+        last !== undefined &&
+        (childrenOf(state, last.id).length === 0 || supports >= SUPPORTS)
+      ) {
+        part.parent = last.id
+        // 続きは建てた順に並ぶので、いちばん後ろに回す
+        state.parts = [...state.parts.filter((p) => p !== part), part]
+      } else {
+        last = part
+        supports += 1
+      }
+    }
+  }
 }
 
 function applyWriting(
@@ -305,8 +353,11 @@ function applyWriting(
     })
   }
   const same = (a: HouseSlot, b: HouseSlot) => a.card === b.card && a.target === b.target
+  // 答えた質問は、2 つ目の理由やサポートでもう一度出さない
+  const answered = (q: HouseQuestion) =>
+    old === undefined && q.card === record.card && q.target === record.target
   state.questions = [
-    ...state.questions.filter((q) => !record.questions.some((x) => same(x, q))),
+    ...state.questions.filter((q) => !answered(q) && !record.questions.some((x) => same(x, q))),
     ...record.questions,
   ]
   state.understoodBefore = state.understood
@@ -334,7 +385,7 @@ export function placesFor(state: HouseState, card: HouseCard): number[] {
   if (root === undefined) return []
   if (card === 'why') {
     const base = state.size === 'one' ? only(state, 'room') : root
-    return base !== undefined && reasons.length < rule.max ? [base.id] : []
+    return base !== undefined && reasons.length < rule.reasons ? [base.id] : []
   }
   if (card === 'but') {
     return reasons.length > 0 && only(state, 'but') === undefined ? [root.id] : []
@@ -343,11 +394,16 @@ export function placesFor(state: HouseState, card: HouseCard): number[] {
     const but = only(state, 'but')
     return but === undefined || has(but.id, 'answer') ? [] : [but.id]
   }
-  const open = reasons.filter((r) => contentsOf(state, r.id).length < rule.cap)
+  const rooms = state.size !== 'one'
+  const open = reasons.filter((r) =>
+    rooms ? childrenOf(state, r.id).length < SUPPORTS : contentsOf(state, r.id).length < rule.cap,
+  )
+  if (card === 'support') return rooms ? open.map((r) => r.id) : []
   if (card === 'own') {
     return open.filter((r) => (r.guess ?? '') !== '' && !has(r.id, 'own')).map((r) => r.id)
   }
-  if (card !== 'so' && !FURNITURE.includes(card)) return []
+  if (!DETAILS.includes(card)) return []
+  if (rooms) return bareSupports(state).map((p) => p.id)
   return open.flatMap((r) => {
     const direct = childrenOf(state, r.id).filter((p) => FURNITURE.includes(p.card))
     return [r, ...direct.filter((p) => p.card !== card)]
@@ -356,30 +412,31 @@ export function placesFor(state: HouseState, card: HouseCard): number[] {
   })
 }
 
+/** detail がまだ無いサポート（ワンルームではコーナー）。 */
+function bareSupports(state: HouseState): HousePart[] {
+  const reasons = reasonsOf(state)
+  const supports = state.size === 'one' ? reasons : reasons.flatMap((r) => childrenOf(state, r.id))
+  return supports.filter((p) => childrenOf(state, p.id).length === 0)
+}
+
 /** 仕上げ（玄関と屋根）に進めるか。 */
 export function canFinish(state: HouseState): boolean {
   if (state.size === null) return false
-  const reasons = reasonsOf(state)
-  return (
-    reasons.length >= SIZE_RULE[state.size].min &&
-    reasons.every((r) => childrenOf(state, r.id).length > 0) &&
-    placesFor(state, 'answer').length === 0
-  )
+  return reasonsOf(state).length >= SIZE_RULE[state.size].reasons && neededSlots(state).length === 0
 }
 
-/** 足りないものを埋めるカード（返事 → 空の部屋の家具 → 次の部屋）。無ければ空。 */
-function neededSlots(state: HouseState): HouseSlot[] {
+/** 足りないものを埋めるカードを、先に要る順に（返事 → detail → サポート → 次の部屋）。どれか 1 枚で足りる組ごとに。 */
+function neededSlots(state: HouseState): HouseSlot[][] {
   const slots = (card: HouseCard) => placesFor(state, card).map((target) => ({ card, target }))
-  const answer = slots('answer')
-  if (answer.length > 0) return answer
-  const empty = reasonsOf(state).filter((r) => childrenOf(state, r.id).length === 0)
-  if (empty.length > 0) {
-    return empty.flatMap(({ id: target }) =>
-      (['example', 'who', 'number'] as const).map((card) => ({ card, target })),
-    )
-  }
-  if (state.size === null || reasonsOf(state).length >= SIZE_RULE[state.size].min) return []
-  return slots('why')
+  const details = bareSupports(state).flatMap(({ id: target }) =>
+    (['example', 'who', 'number'] as const).map((card) => ({ card, target })),
+  )
+  return [slots('answer'), details, slots('support'), slots('why')].filter((g) => g.length > 0)
+}
+
+/** 仕上げの前に、次に要るもの（無ければ null）。 */
+export function nextNeeded(state: HouseState): HouseSlot | null {
+  return neededSlots(state)[0]?.[0] ?? null
 }
 
 const slotKey = (slot: HouseSlot) => `${slot.card}:${slot.target}`
@@ -393,7 +450,7 @@ function shuffle<T>(list: readonly T[], random: () => number): T[] {
 
 /** 今置ける所を、足りないもの → 種類が重ならないもの → 残りの順に並べる。 */
 function rankedSlots(state: HouseState, random: () => number): HouseSlot[] {
-  const needed = shuffle(neededSlots(state), random).slice(0, 1)
+  const needed = neededSlots(state).flatMap((group) => shuffle(group, random).slice(0, 1))
   const all = shuffle(
     QUESTION_CARDS.flatMap((card) => placesFor(state, card).map((target) => ({ card, target }))),
     random,
@@ -439,7 +496,7 @@ export function dealHand(
     (before.has(slotKey(slot)) ? 2 : 0) + (written.has(slotKey(slot)) ? 0 : 1)
   const byScore = (slots: readonly HouseSlot[]) =>
     shuffle(slots, random).sort((a, b) => score(a) - score(b))
-  const hand = byScore(neededSlots(state)).slice(0, 1)
+  const hand = byScore(neededSlots(state)[0] ?? []).slice(0, 1)
   for (const slot of byScore(rankedSlots(state, random))) {
     if (hand.length >= HAND_SIZE) break
     if (!hand.some((s) => s.card === slot.card)) hand.push(slot)
@@ -447,12 +504,20 @@ export function dealHand(
   return shuffle(hand, random).map((slot) => questionFor(state, slot))
 }
 
+/** 手札のほかにも、出せるカードがあるか。 */
+export function hasOtherCards(state: HouseState, hand: readonly HouseSlot[]): boolean {
+  const shown = new Set(hand.map(slotKey))
+  return QUESTION_CARDS.some((card) =>
+    placesFor(state, card).some((target) => !shown.has(slotKey({ card, target }))),
+  )
+}
+
 /** 手札の 1 枚と、答えの文が入る所。 */
 export interface HandCard {
   question: HouseQuestion
   /** 何番目の理由（部屋・コーナー）に入るか。0 から。反対の声と返事は null。 */
   reason: number | null
-  /** 続きになる家具（理由のすぐ下に入るなら null）。 */
+  /** 続きになる文（理由のすぐ下に入るなら null）。 */
   under: HousePart | null
 }
 
@@ -521,6 +586,7 @@ const DEFAULT_QUESTION: Readonly<Record<HouseCard, { en: string; ja: string }>> 
     ja: '本論で何を話すかを、まとめて 1 文で。',
   },
   why: { en: 'Why do you think so?', ja: 'どうしてそう思うの？' },
+  support: { en: 'Can you tell me more about that?', ja: 'それについて、もう少し聞かせて。' },
   example: { en: 'Can you give me an example?', ja: 'たとえば？' },
   who: { en: 'Do you know anyone like that?', ja: '身近にそういう人はいる？' },
   number: { en: 'How much, or how many?', ja: 'どのくらい？数で教えて。' },
@@ -604,11 +670,12 @@ export function canWrite(state: HouseState, writing: Omit<HouseWriting, 'text'>)
   return target !== null && placesFor(state, card).includes(target)
 }
 
-/** 取り外せるか（先に何も続いていない家具・明かりだけ。引っ越しの前まで）。 */
+/** 取り外せるか（先に何も続いていないサポート・家具・明かりだけ。引っ越しの前まで）。 */
 export function canRemove(state: HouseState, id: number): boolean {
   const part = partOf(state, id)
   if (part === undefined || state.movedIn) return false
-  return (FURNITURE.includes(part.card) || part.card === 'so') && childrenOf(state, id).length === 0
+  const removable = ['support', 'so', ...FURNITURE].includes(part.card)
+  return removable && childrenOf(state, id).length === 0
 }
 
 /** その大きさにできるか。はじめはどれでも。書き始めたら 2 部屋 ⇔ 3 部屋だけ。 */
@@ -616,7 +683,7 @@ export function canResize(state: HouseState, size: HouseSize): boolean {
   if (state.movedIn) return false
   if (state.size === null || state.size === size || state.parts.length === 0) return true
   if (state.size === 'one' || size === 'one') return false
-  return reasonsOf(state).length <= SIZE_RULE[size].max
+  return reasonsOf(state).length <= SIZE_RULE[size].reasons
 }
 
 /** できあがりのパラグラフの数（塀があれば 1 つ増える）。 */
@@ -625,22 +692,46 @@ export function paragraphCount(state: HouseState): number {
   return SIZE_RULE[state.size].paragraphs + (only(state, 'but') === undefined ? 0 : 1)
 }
 
-/** 構成の役割（色と TS / S / D / CS の札）。看板・書き出し・反対の声と返事には無い。 */
-export function roleOf(card: HouseCard, size: HouseSize | null): Role | null {
-  if (card === 'why') return size === 'one' ? 'reason' : 'topic'
+/** 文の種類と、続きになる文（書いた文なら `partSlot`、これから書くなら質問カード）。 */
+interface Placed {
+  card: HouseCard
+  target: number | null
+}
+export const partSlot = (part: HousePart): Placed => ({ card: part.card, target: part.parent })
+
+/**
+ * 構成の役割（色と TS / S / D / CS の札）。看板・書き出し・反対の声と返事には無い。
+ * 2・3 部屋の家では、部屋のすぐ下がサポート、その下が detail。
+ */
+export function roleOf(state: HouseState, { card, target }: Placed): Role | null {
+  const rooms = state.size !== 'one'
+  if (card === 'why') return rooms ? 'topic' : 'reason'
   if (card === 'room' || card === 'thesis') return 'topic'
   if (card === 'conclusion') return 'conclusion'
-  return card === 'so' || FURNITURE.includes(card) ? 'example' : null
+  if (card !== 'support' && card !== 'so' && !FURNITURE.includes(card)) return null
+  return rooms && partOf(state, target)?.card === 'why' ? 'reason' : 'example'
 }
 
-/** 授業の呼び方の札（TS・S1・D1・CS。役割が無ければ空）。`reason` は何番目の理由か（0 から）。 */
-export function termOf(card: HouseCard, size: HouseSize | null, reason: number | null): string {
-  const role = roleOf(card, size)
+/** 授業の呼び方の札（TS・S1・D1・CS。役割が無ければ空）。`id` は書いた文の id（これから書くなら null）。 */
+export function termOf(state: HouseState, slot: Placed, id: number | null = null): string {
+  const role = roleOf(state, slot)
   if (role === null) return ''
   if (role === 'topic') return 'TS'
   if (role === 'conclusion') return 'CS'
-  const number = size === 'one' && reason !== null ? String(reason + 1) : ''
-  return `${role === 'reason' ? 'S' : 'D'}${number}`
+  // 番号はサポートの順（パラグラフの中で 1 から）。detail は、そのサポートの番号
+  const own = role === 'reason' ? id : slot.target
+  const reasons = reasonsOf(state)
+  const groups = state.size === 'one' ? [reasons] : reasons.map((r) => childrenOf(state, r.id))
+  const holds = (p: HousePart) =>
+    p.id === own || (own !== null && contentsOf(state, p.id).some((x) => x.id === own))
+  const group = groups.find((g) => g.some(holds))
+  const index =
+    group !== undefined
+      ? group.findIndex(holds)
+      : state.size === 'one'
+        ? reasons.length
+        : childrenOf(state, slot.target ?? -1).length
+  return `${role === 'reason' ? 'S' : 'D'}${index + 1}`
 }
 
 export interface EssaySentence {
@@ -655,7 +746,7 @@ export function essayOf(state: HouseState): EssaySentence[][] {
   const line = (part: HousePart): EssaySentence => ({
     id: part.id,
     card: part.card,
-    role: roleOf(part.card, state.size),
+    role: roleOf(state, partSlot(part)),
     text: part.text,
   })
   const pick = (...cards: HouseCard[]) =>

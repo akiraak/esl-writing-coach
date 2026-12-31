@@ -235,7 +235,7 @@ export function buildScene(state: HouseState, options: BuildOptions): string {
   const byCard = (card: string) => state.parts.find((p) => p.card === card)
   const oneRoom = size === 'one'
   const room = byCard('room')
-  const count = oneRoom ? Math.max(SIZE_RULE.one.min, reasons.length) : SIZE_RULE[size].max
+  const count = SIZE_RULE[size].reasons
   const w = count < 3 ? 6.8 : 5
   const total = w * count + 0.2 * (count + 1)
   const s = count < 3 ? new Iso(316, 164, 25) : new Iso(340, 164, 24.5)
@@ -441,7 +441,7 @@ const OUTSIDE: Readonly<Record<HouseSize, [number, number, number]>> = {
 /** 屋根がのった家（560 × 560）。`small` は大きさを選ぶ画面の小さい絵（360 × 250）。 */
 export function outsideScene(view: OutsideView, small = false): string {
   const { size, lights, fence, resident } = view
-  const rooms = size === 'one' ? 1 : SIZE_RULE[size].max
+  const rooms = size === 'one' ? 1 : SIZE_RULE[size].reasons
   const s = small
     ? { one: new Iso(170, 120, 15), two: new Iso(160, 122, 13.5), three: new Iso(140, 112, 11.5) }[
         size
@@ -568,7 +568,7 @@ function lotOrder(rows: number) {
 
 /** 街の家 1 軒（敷地の中心が x, y）。 */
 function townHouse(s: Iso, house: TownHouse, cx: number, cy: number): string {
-  const rooms = house.size === 'one' ? 1 : SIZE_RULE[house.size].max
+  const rooms = house.size === 'one' ? 1 : SIZE_RULE[house.size].reasons
   const w = 1.5 + 1.5 * rooms
   const d = 2.6
   const x = cx - w / 2

@@ -20,10 +20,12 @@ import {
   type HouseWriting,
   handBoxes,
   handCard,
+  hasOtherCards,
   isWaiting,
   nextFinishing,
   paragraphCount,
   partOf,
+  partSlot,
   phaseOf,
   placesFor,
   questionFor,
@@ -348,7 +350,7 @@ function createHouse(
   // --- 大きさを選ぶ ----------------------------------------------------------
 
   function sizeOption(size: HouseSize): HTMLElement {
-    const rooms = SIZE_RULE[size].max
+    const rooms = SIZE_RULE[size].reasons
     const bodies =
       size === 'one'
         ? [h('li', { class: 'tw-ts' }, m.body, h('small', {}, m.bodyOne))]
@@ -403,7 +405,7 @@ function createHouse(
           h(
             'li',
             {
-              class: `${roleClass(roleOf(part.card, state.size))} tw-d${Math.min(depth, 3)}${part.id === fresh ? ' now' : ''}`,
+              class: `${roleClass(roleOf(state, partSlot(part)))} tw-d${Math.min(depth, 3)}${part.id === fresh ? ' now' : ''}`,
               'data-part': part.id,
             },
             h(
@@ -619,7 +621,7 @@ function createHouse(
     ]
   }
 
-  const cardRole = (q: HouseQuestion) => roleClass(roleOf(q.card, state.size))
+  const cardRole = (q: HouseQuestion) => roleClass(roleOf(state, q))
   const cardKind = (q: HouseQuestion) =>
     h(
       'span',
@@ -670,7 +672,7 @@ function createHouse(
       },
       head === null
         ? h('h3', {}, `＋ ${m.newParagraph}`)
-        : h('h3', {}, termTag(termOf(head.card, state.size, first.reason)), name),
+        : h('h3', {}, termTag(termOf(state, partSlot(head), head.id)), name),
       head === null
         ? h('p', {}, name)
         : h('p', { class: 'tw-box-text', lang: 'en', title: head.text }, head.text),
@@ -680,7 +682,8 @@ function createHouse(
 
   /** 書く欄の上に出す、選んだカードの札。 */
   function chosenHead(q: HouseQuestion): HTMLElement {
-    const { term, fresh, place, under } = cardLabel(state, handCard(state, q))
+    const card = handCard(state, q)
+    const { term, fresh, place, under } = cardLabel(state, card)
     return h(
       'div',
       { class: `tw-chosen ${cardRole(q)}` },
@@ -688,12 +691,16 @@ function createHouse(
       termTag(term),
       freshTag(fresh),
       under === '' ? place : `${place} ${under}`,
+      card.under === null ? null : h('q', { lang: 'en', title: card.under.text }, card.under.text),
     )
   }
 
   function cardsDesk(): HTMLElement[] {
     if (hand.length === 0) hand = dealHand(state)
-    const own = placesFor(state, 'own').map((target) => questionFor(state, { card: 'own', target }))
+    // 自分の質問は、新しい部屋の 1 枚だけ（使うと、前の部屋の分が出る）
+    const own = placesFor(state, 'own')
+      .slice(-1)
+      .map((target) => questionFor(state, { card: 'own', target }))
     // 書きかけのカードが手札に無ければ足す（読み直したとき）
     if (writing !== null && writing.target !== null && writing.replaces === null) {
       const { card, target } = writing
@@ -708,11 +715,13 @@ function createHouse(
     if (cards.length === 0) {
       return [mind(), h('div', { class: 'tw-write' }, h('h3', {}, m.full))]
     }
-    const others = link(m.otherCards, () => {
-      hand = dealHand(state, hand)
-      if (writing?.card !== 'own') writing = null
-      draw()
-    })
+    const others = hasOtherCards(state, hand)
+      ? link(m.otherCards, () => {
+          hand = dealHand(state, hand)
+          if (writing?.card !== 'own') writing = null
+          draw()
+        })
+      : null
     return [
       mind(),
       h(
@@ -725,14 +734,14 @@ function createHouse(
             'div',
             { class: 'tw-write' },
             h('p', {}, m.pick),
-            h('div', { class: 'tw-foot' }, others),
+            others === null ? null : h('div', { class: 'tw-foot' }, others),
             error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
           )
         : writer({
             title: picked.en,
             head: chosenHead(picked),
             button: m.submit,
-            links: [others],
+            links: others === null ? [] : [others],
           }),
     ]
   }

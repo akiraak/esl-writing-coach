@@ -68,6 +68,15 @@ const parse = (over: Record<string, unknown> = {}, text = 'I can save money', gu
   parseHouseReplyOutput(output(over), { text, slots: SLOTS, guess })
 
 describe('街の返事', () => {
+  it('生徒には見えない文の番号は、説明に出さない', () => {
+    const { reply } = parse({
+      comment: '1 つの点にしぼって、[2] をきちんと支えています。',
+      tips: ['理由[2]を支える点を書く。', '番号は無い'],
+    })
+    assert.equal(reply.comment, '1 つの点にしぼって、前の文をきちんと支えています。')
+    assert.deepEqual(reply.tips, ['理由を支える点を書く。', '番号は無い'])
+  })
+
   it('上限で切り、使えない質問（番号の重なり・日本語・知らない番号）は落とす', () => {
     const { reply, questions } = parse()
     assert.equal(reply.understood.length, 4)
