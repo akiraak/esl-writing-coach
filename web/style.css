@@ -995,7 +995,6 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
   display: grid; grid-template-columns: auto minmax(330px, 1fr); gap: 10px 22px; flex: 1; align-content: start; min-height: 232px; padding: 14px 18px 16px;
   border: 2px solid #d9bd97; border-radius: 18px; background: var(--tw-paper); box-shadow: var(--tw-shadow);
 }
-.tw-panel.only { grid-template-columns: minmax(0, 1fr); }
 .tw-panel.ready { display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 12px 32px; }
 .tw-panel.ready h3 { font: 700 21px/1.4 var(--tw-font); }
 .tw-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }

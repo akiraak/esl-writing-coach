@@ -793,11 +793,10 @@ function createHouse(
           draw()
         })
       : null
-    const only = cards.length === 1
     return work(
       h(
         'div',
-        { class: only ? 'tw-panel only' : 'tw-panel' },
+        { class: 'tw-panel' },
         head === undefined
           ? null
           : h(
@@ -806,14 +805,11 @@ function createHouse(
               termTag(termOf(state, partSlot(head), head.id)),
               h('span', { lang: 'en', title: head.text }, head.text),
             ),
-        // 1 枚だけのときは、カードを出さずに書く欄を開く
-        only
-          ? null
-          : h(
-              'div',
-              { class: cards.length > 3 ? 'tw-hand many' : 'tw-hand' },
-              ...cards.map((q) => cardButton(q, q === chosen)),
-            ),
+        h(
+          'div',
+          { class: cards.length > 3 ? 'tw-hand many' : 'tw-hand' },
+          ...cards.map((q) => cardButton(q, q === chosen)),
+        ),
         chosen === undefined
           ? h(
               'div',
@@ -825,8 +821,6 @@ function createHouse(
           : writer({
               title: chosen.en,
               head: chosenHead(chosen),
-              note: only ? chosen.ja : '',
-              noteLang: 'ja',
               button: m.submit,
               links: others === null ? [] : [others],
             }),
