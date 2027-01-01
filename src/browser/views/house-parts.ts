@@ -39,8 +39,9 @@ export const roleClass = (role: Role | null) => (role === null ? 'tw-none' : ROL
 
 export interface PlanRow {
   part: HousePart
+  /** 家の部分の名前（部屋・コーナーは札が名前なので空）。 */
   label: string
-  /** 授業の呼び方（TS・S1・D1・CS。無ければ空）。 */
+  /** 授業の呼び方（Thesis・TS1・S1・D1・CS。無ければ空）。 */
   term: string
   depth: number
 }
@@ -49,37 +50,40 @@ export interface PlanRow {
 export function planRows(state: HouseState): PlanRow[] {
   const m = t().town
   const one = state.size === 'one'
-  const row = (part: HousePart, label: string, term = '', depth = 0): PlanRow => ({
+  const row = (part: HousePart, label: string, depth = 0): PlanRow => ({
     part,
     label,
-    term,
+    term: termOf(state, partSlot(part), part.id),
     depth,
   })
-  const pick = (card: HouseCard, term = '', depth = 0) =>
-    state.parts.filter((p) => p.card === card).map((p) => row(p, m.parts[card], term, depth))
+  const pick = (card: HouseCard, depth = 0) =>
+    state.parts.filter((p) => p.card === card).map((p) => row(p, m.parts[card], depth))
   const depthOf = (part: HousePart): number => {
     const parent = state.parts.find((p) => p.id === part.parent)
     return parent === undefined || parent.card === 'why' ? 0 : 1 + depthOf(parent)
   }
-  const rooms = reasonsOf(state).flatMap((reason, i) => [
-    row(reason, placeName(state, i), termOf(state, partSlot(reason), reason.id), one ? 1 : 0),
-    ...contentsOf(state, reason.id).map((p) =>
-      row(p, m.parts[p.card], termOf(state, partSlot(p), p.id), depthOf(p) + (one ? 2 : 1)),
-    ),
+  // 部屋（コーナー）は、札（TS1・S1）を名前にする
+  const rooms = reasonsOf(state).flatMap((reason) => [
+    row(reason, '', one ? 1 : 0),
+    ...contentsOf(state, reason.id).map((p) => row(p, m.parts[p.card], depthOf(p) + (one ? 2 : 1))),
   ])
   return [
     ...pick('opinion'),
     ...pick('hook'),
-    ...pick('thesis', 'TS'),
-    ...pick('room', 'TS'),
+    ...pick('thesis'),
+    ...pick('room'),
     ...rooms,
     ...pick('but'),
-    ...pick('answer', '', 1),
-    ...pick('conclusion', 'CS'),
+    ...pick('answer', 1),
+    ...pick('conclusion'),
   ]
 }
 
-/** 理由の置き場の名前（部屋 1・コーナー 1）。 */
+/** 理由の置き場を表す札（部屋は TS1、コーナーは S1）。 */
+export const placeTerm = (state: HouseState, index: number): string =>
+  roomTerms(state, index)[0]?.term ?? ''
+
+/** 家の絵で使う、理由の置き場の名前（部屋 1・コーナー 1）。 */
 export function placeName(state: HouseState, index: number): string {
   const m = t().town
   return state.size === 'one' ? m.corner(index + 1) : m.room(index + 1)
@@ -116,7 +120,11 @@ export const freshTag = (text: string) =>
 /** 仕上げに進むのに足りないもの（無ければ null）。選んでいる部屋の分を先に出す。 */
 export function todoText(state: HouseState, chosen: Place | null): string | null {
   const m = t().town
-  const fill = (index: number, term: string) => m.todo(m.todoFill(placeName(state, index), term))
+  // ワンルームの S2・D2 と、部屋の TS2 は、それだけで場所が分かる
+  const fill = (index: number, term: string) => {
+    const place = placeTerm(state, index)
+    return m.todo(state.size === 'one' || term === place ? term : m.todoFill(place, term))
+  }
   if (typeof chosen === 'number') {
     const here = roomTerms(state, chosen).find((x) => !x.done)
     if (here !== undefined) return fill(chosen, here.term)

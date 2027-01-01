@@ -736,6 +736,12 @@ export const ja = {
     guessSend: (name: string) => `${name} の質問を見る`,
     skip: '飛ばす',
     finish: '仕上げへ',
+    /** 完成した家・結論まで書いた家を直す。 */
+    fix: '直す',
+    fixing: '直したい文を、設計図で押してください',
+    fixingNote: (name: string) =>
+      `何文でも直せます。終わったら、もう一度 ${name} に読んでもらいます。`,
+    fixed: '直し終わった',
     toRooms: '部屋に戻る',
     todo: (what: string) => `あと: ${what}`,
     todoAnswer: '反対の声への返事',

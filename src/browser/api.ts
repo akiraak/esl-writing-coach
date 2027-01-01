@@ -281,3 +281,6 @@ export const removePart = (id: number, target: number) =>
 export const retellHouse = (id: number) => houseRequest('POST', housePath(id, '/finish'), {})
 
 export const moveIn = (id: number) => houseRequest('POST', housePath(id, '/move-in'), {})
+
+/** 完成した家を、直すためにもう一度開ける。 */
+export const reopenHouse = (id: number) => houseRequest('POST', housePath(id, '/reopen'), {})

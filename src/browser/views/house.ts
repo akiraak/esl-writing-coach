@@ -44,6 +44,7 @@ import {
   moveIn,
   readTown,
   removePart,
+  reopenHouse,
   resizeHouse,
   retellHouse,
   sendGuess,
@@ -61,7 +62,7 @@ import {
   face,
   freshTag,
   marked,
-  placeName,
+  placeTerm,
   planRows,
   residentName,
   roleClass,
@@ -221,7 +222,9 @@ function createHouse(
   /** 見せている返事。 */
   let reply: WriteRecord | null = null
   /** 仕上げに進んだか。 */
-  let finishing = state.parts.some((p) => p.card === 'hook')
+  // 「直す」で開けた家は、もう一度読んでもらうまで部屋から始める
+  const last = house.records.findLast((r) => r.type === 'reopen' || r.type === 'retell')
+  let finishing = last?.type !== 'reopen' && state.parts.some((p) => p.card === 'hook')
   let busy = false
   let error = ''
 
@@ -308,6 +311,10 @@ function createHouse(
     void wait(track(writeHouse(house.id, { ...writing, text: value }, house.records.length)), value)
   }
 
+  /** 結論まで書いてあるか（直しに戻ったとき）。 */
+  const isFixing = () => phaseOf(state) === 'retell'
+  const goLabel = () => (isFixing() ? m.fixed : m.finish)
+
   function toFinish(): void {
     finishing = true
     writing = null
@@ -342,7 +349,7 @@ function createHouse(
         ? h(
             'button',
             { class: 'tw-go', type: 'button', disabled: busy, onclick: toFinish },
-            m.finish,
+            goLabel(),
           )
         : null
     return h(
@@ -583,6 +590,16 @@ function createHouse(
       isFinishing ? finishList(card) : mind(),
       writer({
         title: card === 'opinion' ? m.steps.opinion : fixedQuestion(card).en,
+        ...(card === 'opinion'
+          ? {}
+          : {
+              head: h(
+                'div',
+                { class: `tw-chosen ${roleClass(roleOf(state, { card, target }))}` },
+                h('span', {}, m.parts[card]),
+                termTag(termOf(state, { card, target })),
+              ),
+            }),
         note: card === 'opinion' ? '' : m.steps[card],
         button: card === 'opinion' ? m.submitSign : last,
         links: isFinishing
@@ -606,7 +623,14 @@ function createHouse(
       'ol',
       { class: 'tw-steps' },
       ...steps.map((s, i) =>
-        h('li', { class: i < at ? 'ok' : i === at ? 'on' : '' }, h('b', {}, m.parts[s])),
+        h(
+          'li',
+          {
+            class: `${roleClass(roleOf(state, { card: s, target: null }))}${i < at ? ' ok' : i === at ? ' on' : ''}`,
+          },
+          h('b', {}, m.parts[s]),
+          termTag(termOf(state, { card: s, target: null })),
+        ),
       ),
     )
   }
@@ -623,7 +647,7 @@ function createHouse(
       mind(),
       writer({
         title: m.guessTitle(name),
-        note: `${placeName(state, index)}: ${partOf(state, target)?.text ?? ''}`,
+        note: `${placeTerm(state, index)}: ${partOf(state, target)?.text ?? ''}`,
         button: m.guessSend(name),
         hint: m.guessHint,
         links: [link(m.skip, () => send(''))],
@@ -665,10 +689,11 @@ function createHouse(
       value === 'other'
         ? !state.parts.some((p) => p.card === 'but')
         : value >= reasonsOf(state).length
-    const label = value === 'other' ? m.otherSide : placeName(state, value)
+    // 部屋は札（TS1・コーナーは S1）が名前になる
+    const label = value === 'other' ? m.otherSide : ''
     const full = roomHand(state, value).cards.length === 0
     const color = (term: string) =>
-      term === 'TS' ? 'tw-ts' : term.startsWith('S') ? 'tw-rs' : 'tw-ex'
+      term.startsWith('TS') ? 'tw-ts' : term.startsWith('S') ? 'tw-rs' : 'tw-ex'
     return h(
       'button',
       {
@@ -686,12 +711,7 @@ function createHouse(
           draw()
         },
       },
-      h(
-        'b',
-        {},
-        isNew ? `＋ ${label}` : label,
-        full ? h('span', { class: 'tw-ok', role: 'img', 'aria-label': m.roomDone }, ' ✓') : null,
-      ),
+      label === '' && !isNew ? null : h('b', {}, isNew ? `＋ ${label}`.trim() : label),
       value === 'other'
         ? isNew
           ? h('small', {}, m.optional)
@@ -709,6 +729,7 @@ function createHouse(
               ),
             ),
           ),
+      full ? h('b', { class: 'tw-ok', role: 'img', 'aria-label': m.roomDone }, '✓') : null,
     )
   }
 
@@ -782,7 +803,7 @@ function createHouse(
 
   /** 部屋を選び、その部屋のカードに答える。 */
   function cardsDesk(): HTMLElement[] {
-    const { cards, more } = hand
+    const { cards } = hand
     const chosen = cards.find((q) => writing?.card === q.card && writing.target === q.target)
     const now = chosen === undefined ? '' : termOf(state, chosen)
     const tabs = h(
@@ -798,20 +819,23 @@ function createHouse(
     if (place === null) {
       // まだ書き足せる所（いっぱいの部屋は選べない）
       const open = placesOf(state).filter((x) => roomHand(state, x).cards.length > 0)
-      const note = open.some((x) => x !== 'other')
-        ? m.readyRooms
-        : open.length > 0
-          ? m.readyOther
-          : ''
+      const other = open.length > 0 ? m.readyOther : ''
+      const more = open.some((x) => x !== 'other') ? m.readyRooms : other
+      const note = isFixing() ? m.fixingNote(name) : more
       return work(
         h(
           'div',
           { class: 'tw-panel ready' },
-          h('div', {}, h('h3', {}, m.ready), note === '' ? null : h('p', {}, note)),
+          h(
+            'div',
+            {},
+            h('h3', {}, isFixing() ? m.fixing : m.ready),
+            note === '' ? null : h('p', {}, note),
+          ),
           h(
             'button',
             { class: 'tw-go', type: 'button', disabled: busy, onclick: toFinish },
-            m.finish,
+            goLabel(),
           ),
           error === '' ? null : h('p', { class: 'error', role: 'alert' }, error),
         ),
@@ -819,7 +843,7 @@ function createHouse(
     }
     const head =
       place === 'other' ? state.parts.find((p) => p.card === 'but') : reasonsOf(state)[place]
-    const others = more
+    const others = hand.more
       ? link(m.otherCards, () => {
           turn += 1
           writing = null
@@ -862,7 +886,8 @@ function createHouse(
   }
 
   function rewriteDesk(part: number): HTMLElement[] {
-    const label = planRows(state).find((r) => r.part.id === part)?.label ?? ''
+    const row = planRows(state).find((r) => r.part.id === part)
+    const label = [row?.label, row?.term].filter(Boolean).join(' ')
     return [
       mind(),
       writer({
@@ -1009,7 +1034,7 @@ function createHouse(
             h(
               'dt',
               {},
-              placeName(
+              placeTerm(
                 state,
                 reasonsOf(state).findIndex((r) => r.id === room.id),
               ),
@@ -1027,6 +1052,12 @@ function createHouse(
         errorLine(),
       ),
     )
+  }
+
+  /** 完成した家を部屋に戻して、どの文でも書き直せるようにする。 */
+  const reopen = () => {
+    finishing = false
+    void change(() => reopenHouse(house.id))
   }
 
   function donePage(): HTMLElement {
@@ -1058,6 +1089,11 @@ function createHouse(
             { class: 'tw-foot start' },
             copy,
             polished ? null : actionButton(m.polish, m.retelling, askRetell),
+            h(
+              'button',
+              { class: 'tw-go sub', type: 'button', disabled: busy, onclick: reopen },
+              m.fix,
+            ),
             h('a', { class: 'tw-link', href: routeHash({ name: 'town' }) }, m.toTown),
             note,
           ),

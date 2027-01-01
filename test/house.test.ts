@@ -178,7 +178,7 @@ function checkHands(records: HouseRecord[], state: HouseState) {
   const next = nextPlace(state, null)
   if (next !== null) assert.ok(roomHand(state, next).cards.length > 0)
 }
-/** 本論のパラグラフごとの札（`TS S1 D1 S2 D2`）。 */
+/** 本論のパラグラフごとの札（`TS1 S1 D1 S2 D2`）。 */
 const bodyTerms = (state: HouseState) =>
   essayOf(state)
     .filter((p) => p.some((s) => s.card === 'why'))
@@ -234,7 +234,11 @@ describe('エッセイの街の決まり', () => {
         // 授業の数: 本論が 1 つならサポート 3 つ、2 つ以上ならそれぞれに 2 つ。どれにも detail
         const terms = bodyTerms(state)
         if (value === 'one') assert.match(terms.join('/'), /^TS S1( D1)+ S2( D2)+ S3( D3)+$/)
-        else assert.deepEqual(terms, Array(SIZE_RULE[value].reasons).fill('TS S1 D1 S2 D2'))
+        else
+          assert.deepEqual(
+            terms,
+            Array.from({ length: SIZE_RULE[value].reasons }, (_, i) => `TS${i + 1} S1 D1 S2 D2`),
+          )
       }
       assert.deepEqual([Math.min(...counts), Math.max(...counts)], expected[value], value)
     }
@@ -276,7 +280,7 @@ describe('エッセイの街の決まり', () => {
     const state = readHouse(records)
     assert.ok(canFinish(state))
     assert.equal(nextNeeded(state), null)
-    assert.deepEqual(bodyTerms(state), ['TS S1 D1 S2 D2', 'TS S1 D1 S2 D2'])
+    assert.deepEqual(bodyTerms(state), ['TS1 S1 D1 S2 D2', 'TS2 S1 D1 S2 D2'])
     for (const card of ['support', 'own', 'example', 'who', 'number', 'so'] as const) {
       assert.deepEqual(placesFor(state, card), [], card)
     }
@@ -309,13 +313,13 @@ describe('エッセイの街の決まり', () => {
       guess(6),
     ]
     const state = readHouse(old)
-    assert.deepEqual(bodyTerms(state), ['TS S1 D1', 'TS'])
+    assert.deepEqual(bodyTerms(state), ['TS1 S1 D1', 'TS2'])
     assert.equal(state.parts.find((p) => p.id === 5)?.parent, 4)
     assert.ok(canWrite(state, { card: 'example', target: 4, replaces: 5 }))
     assert.deepEqual(placesFor(state, 'support'), [2, 6])
     assert.deepEqual(placesFor(state, 'own'), [2])
     const done = finish(old)
-    assert.deepEqual(bodyTerms(done), ['TS S1 D1 S2 D2', 'TS S1 D1 S2 D2'])
+    assert.deepEqual(bodyTerms(done), ['TS1 S1 D1 S2 D2', 'TS2 S1 D1 S2 D2'])
     // どんな置き方でも、順が同じで、行き止まりにならない
     const random = seeded(11)
     for (let i = 0; i < 400; i++) {
@@ -441,7 +445,7 @@ describe('エッセイの街の決まり', () => {
     assert.equal(handCard(state, questionFor(state, { card: 'so', target: 8 })).under?.id, 8)
     // 次にできる部屋は「なぜ？」の 1 枚だけ
     const early = readHouse(TWO.slice(0, 5))
-    assert.deepEqual(cards(early, 1), ['TS why'])
+    assert.deepEqual(cards(early, 1), ['TS2 why'])
     // AI が文に合わせて作った質問は先に出す
     const made = { card: 'so', target: 8, en: 'What can you buy?', ja: '' } as const
     const asked = readHouse([...TWO, write('number', 8), { at, type: 'remove', target: 9 }])
@@ -559,6 +563,40 @@ describe('エッセイの街の決まり', () => {
       essay[1]?.slice(0, 2).map((s) => s.role),
       ['topic', 'reason'],
     )
+  })
+
+  it('完成した家は、もう一度開けると直せる。直さなければ言い返しも残る', () => {
+    const { records, state } = build('two', seeded(3), false)
+    const retell: HouseRecord = {
+      at,
+      type: 'retell',
+      retell: { say: 'I see.', rooms: [], sentences: [], notes: [] },
+    }
+    const moved = [...records, retell, { at, type: 'move-in' } as const]
+    assert.equal(phaseOf(readHouse(moved)), 'done')
+    const open = [...moved, { at, type: 'reopen' } as const]
+    const again = readHouse(open)
+    assert.equal(phaseOf(again), 'retell')
+    assert.equal(again.retell?.say, 'I see.')
+    assert.deepEqual(parseHouseRecords(JSON.stringify(open)), open)
+    // どの文も書き直せる。書き直したら、もう一度読んでもらう
+    for (const part of state.parts) {
+      const writing = { card: part.card, target: part.parent, replaces: part.id }
+      assert.ok(canWrite(again, writing), part.card)
+    }
+    const fixed = readHouse([...open, write('conclusion', null, { replaces: records.length - 1 })])
+    assert.equal(fixed.retell, null)
+    assert.equal(phaseOf(fixed), 'retell')
+  })
+
+  it('仕上げの文の札。主張は部屋の TS と分ける', () => {
+    for (const value of ['one', 'two'] as const) {
+      const { state } = build(value, seeded(3), false)
+      const terms = (['hook', 'thesis', 'conclusion'] as const).map((card) =>
+        termOf(state, { card, target: null }),
+      )
+      assert.deepEqual(terms, ['Hook', 'Thesis', 'CS'])
+    }
   })
 
   it('引っ越した後は何も書けない', () => {

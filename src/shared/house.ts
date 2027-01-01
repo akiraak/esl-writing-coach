@@ -210,6 +210,8 @@ export type HouseRecord = { at: string } & (
   | { type: 'remove'; target: number }
   | { type: 'retell'; retell: HouseRetell }
   | { type: 'move-in' }
+  /** 完成した家を直すために、もう一度開けた。 */
+  | { type: 'reopen' }
 )
 
 export interface HousePart {
@@ -281,6 +283,7 @@ export function readHouse(records: readonly HouseRecord[]): HouseState {
   for (const [id, record] of records.entries()) {
     if (record.type === 'size') state.size = record.size
     else if (record.type === 'move-in') state.movedIn = true
+    else if (record.type === 'reopen') state.movedIn = false
     else if (record.type === 'retell') state.retell = record.retell
     else if (record.type === 'guess') {
       const part = partOf(state, record.target)
@@ -514,7 +517,9 @@ export function roomTerms(state: HouseState, index: number): { term: string; don
   const parts = reason === undefined ? [] : [reason, ...contentsOf(state, reason.id)]
   const done = new Set(parts.map((p) => termOf(state, partSlot(p), p.id)))
   const terms =
-    state.size === 'one' ? [`S${index + 1}`, `D${index + 1}`] : ['TS', 'S1', 'D1', 'S2', 'D2']
+    state.size === 'one'
+      ? [`S${index + 1}`, `D${index + 1}`]
+      : [`TS${index + 1}`, 'S1', 'D1', 'S2', 'D2']
   return terms.map((term) => ({ term, done: done.has(term) }))
 }
 
@@ -723,11 +728,19 @@ export function roleOf(state: HouseState, { card, target }: Placed): Role | null
   return rooms && partOf(state, target)?.card === 'why' ? 'reason' : 'example'
 }
 
-/** 授業の呼び方の札（TS・S1・D1・CS。役割が無ければ空）。`id` は書いた文の id（これから書くなら null）。 */
+/** 授業の呼び方の札（Hook・Thesis・TS1・S1・D1・CS。無ければ空）。TS の番号は部屋の順（ワンルームは 1 つなので付けない）。`id` は書いた文の id（これから書くなら null）。 */
 export function termOf(state: HouseState, slot: Placed, id: number | null = null): string {
+  // 主張（thesis statement）は、部屋の topic sentence と混ざらないように TS と書かない
+  if (slot.card === 'hook') return 'Hook'
+  if (slot.card === 'thesis') return 'Thesis'
   const role = roleOf(state, slot)
   if (role === null) return ''
-  if (role === 'topic') return 'TS'
+  if (role === 'topic') {
+    if (state.size === 'one') return 'TS'
+    const rooms = reasonsOf(state)
+    const at = rooms.findIndex((r) => r.id === id)
+    return `TS${(at === -1 ? rooms.length : at) + 1}`
+  }
   if (role === 'conclusion') return 'CS'
   // 番号はサポートの順（パラグラフの中で 1 から）。detail は、そのサポートの番号
   const own = role === 'reason' ? id : slot.target
@@ -786,6 +799,7 @@ export interface House {
   createdAt: string
   /** 最後に書いた日時（まだなら null）。 */
   writtenAt: string | null
+  /** 引っ越した日時（建てている間・直している間は null）。 */
   finishedAt: string | null
 }
 
@@ -842,7 +856,7 @@ export function parseHouseRecords(json: string): HouseRecord[] | null {
     }
     if (r['type'] === 'guess') return typeof r['text'] === 'string'
     if (r['type'] === 'retell') return isRecord(r['retell'])
-    return r['type'] === 'remove' || r['type'] === 'move-in'
+    return r['type'] === 'remove' || r['type'] === 'move-in' || r['type'] === 'reopen'
   })
   return ok ? (value as HouseRecord[]) : null
 }

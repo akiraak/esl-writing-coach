@@ -184,6 +184,24 @@ describe('街の API', () => {
     const moved = await call('POST', `/${id}/move-in`)
     assert.notEqual(moved.house.finishedAt, null)
     assert.equal((await turn(id, 'but', opinion, moved.house.records.length)).error, 'not_allowed')
+    // 「直す」でもう一度開けると書き直せて、また引っ越せる
+    const open = await call('POST', `/${id}/reopen`)
+    assert.equal(open.status, 200)
+    assert.equal(open.house.finishedAt, null)
+    assert.equal((await call('POST', `/${id}/reopen`)).error, 'not_allowed')
+    ai = { replyHouse }
+    const again = await call('POST', `/${id}/turns`, {
+      card: 'opinion',
+      target: null,
+      replaces: opinion,
+      text: 'New opinion.',
+      turns: open.house.records.length,
+    })
+    assert.equal(again.status, 200)
+    assert.equal(readHouse(again.house.records).retell, null)
+    const back = await call('POST', `/${id}/move-in`)
+    assert.notEqual(back.house.finishedAt, null)
+    assert.ok(readHouse(back.house.records).movedIn)
   })
 
   it('飛ばせるのは、まだ始めていないお題だけ', async () => {

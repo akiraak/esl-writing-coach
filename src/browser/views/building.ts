@@ -2,7 +2,7 @@ import { type HousePart, type HouseState, nextFinishing } from '../../shared/hou
 import { roomsOf } from '../../shared/town-layout.js'
 import { h } from '../dom.js'
 import { t } from '../i18n.js'
-import { placeName } from './house-parts.js'
+import { placeName, placeTerm, termTag } from './house-parts.js'
 import { furniture, plot } from './town-art.js'
 
 interface Drawing {
@@ -34,9 +34,10 @@ export function building(state: HouseState, { fresh, target, picked, finishing }
     site.classList.add(rooms.length === 3 ? 'triple' : 'pair')
     const row = h('div', { class: one ? 'tw-rooms corners' : 'tw-rooms' })
     rooms.forEach(({ reason, items, light }, i) => {
-      const label = placeName(state, i)
+      const label = [`${placeName(state, i)} `, termTag(placeTerm(state, i))]
+      const color = one ? 'tw-rs' : 'tw-ts'
       const room = h('div', { class: i === picked ? 'tw-zone picked' : 'tw-zone' })
-      if (!reason) room.append(h('b', { class: 'tw-space' }, label))
+      if (!reason) room.append(h('b', { class: `tw-space ${color}` }, h('span', {}, ...label)))
       else {
         const floor = h('div', { class: 'tw-floor' })
         if (light) room.append(part(light, 'tw-lamp'))
@@ -44,7 +45,10 @@ export function building(state: HouseState, { fresh, target, picked, finishing }
         if (target === reason.id || items.some((item) => item.id === target)) {
           floor.append(h('span', { class: 'tw-place' }, m.here))
         }
-        room.append(floor, part(reason, 'tw-tag', `${label} · ${reason.text}`))
+        room.append(
+          floor,
+          part(reason, `tw-tag ${color}`, h('span', {}, ...label, ` ${reason.text}`)),
+        )
       }
       row.append(room)
     })

@@ -71,3 +71,5 @@
 - 2026-12-30 街のサポートと detail の数を、授業の指定に合わせて必須にする（ワンルームはサポート 3 つ、2・3 部屋はどの部屋にもサポート 2 つ、どれにも detail。「もっと聞かせて」のカードを足し、札は `S1` / `D1` に。前の決まりで書いた家は読み替えて続けられる。[plan](docs/plans/archive/house-support-count.md)）
 - 2026-12-31 街: 先に部屋を選び、その部屋の質問カードだけを出す（カードの上に `Room 1 TS S1 D1 S2 D2` のタブ。足りない部屋を自動で開き、そろったら次へ。カードが 1 枚だけなら、はじめから選んで書く欄も開く。[plan](docs/plans/archive/room-first-cards.md)）
 - 2027-01-01 街の「自分の質問」のカードに × を付け、答える前なら消せるようにする（`DELETE /api/houses/:id/guess/:target`。[仕様](docs/plans/archive/essay-town.md)）
+- 2027-01-01 街の完成した家に「直す」を付け、部屋に戻って書き直せるようにする（`POST /api/houses/:id/reopen`。[仕様](docs/plans/archive/essay-town.md)）
+- 2027-01-01 街の部屋の名前を札 `TS1`・`TS2` にし、仕上げの 3 文に `Hook`・`Thesis`・`CS` の札を出す（[仕様](docs/plans/archive/essay-town.md)）

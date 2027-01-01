@@ -45,6 +45,7 @@ import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
  * | `DELETE /api/houses/:id/turns/:n` | 家具・明かりを取り外す |
  * | `POST /api/houses/:id/finish` | 住人の言い返しをもらい、つなぎを整える |
  * | `POST /api/houses/:id/move-in` | 引っ越し |
+ * | `POST /api/houses/:id/reopen` | 完成した家を直すために、もう一度開ける |
  * | `POST /api/houses/:id/delete` | 建て始めた家も消す（印を付けて隠すだけ） |
  *
  * 1 軒を変えるものは、どれも `{ house }` を返す。決まりに合わない 409 `not_allowed`、待つ間に家が変わった 409 `text_changed`。
@@ -54,7 +55,7 @@ const MAX_TEXT = 600
 const MAX_TOPIC = 300
 
 const GUESS = /^\/api\/houses\/(\d{1,9})\/guess\/(\d{1,9})$/
-const HOUSE = /^\/api\/houses\/(\d{1,9})(?:\/(size|guess|turns|finish|move-in|delete))?$/
+const HOUSE = /^\/api\/houses\/(\d{1,9})(?:\/(size|guess|turns|finish|move-in|reopen|delete))?$/
 const TURN = /^\/api\/houses\/(\d{1,9})\/turns\/(\d{1,4})$/
 
 const stocking = new WeakMap<ParagraphStore, Promise<void>>()
@@ -286,9 +287,11 @@ export async function handleHouseApi(
         if (target === null || part?.card !== 'why' || part.guess !== null) return null
         return state.movedIn ? null : { at: now, type: 'guess', target, text }
       }
+      if (action === 'reopen') return state.movedIn ? { at: now, type: 'reopen' } : null
       return phaseOf(state) === 'retell' ? { at: now, type: 'move-in' } : null
     })
     if (action === 'move-in') log.info(`街で引っ越し: ${id}`)
+    if (action === 'reopen') log.info(`街の家を直す: ${id}`)
     sendJson(res, 200, { house })
   }
   return true

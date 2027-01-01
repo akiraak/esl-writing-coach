@@ -70,7 +70,8 @@ export function createHouseStore(db: DatabaseSync, now: () => string): HouseStor
     'UPDATE houses SET pending_json = ?, written_at = ? WHERE id = ?',
   )
   const updateRecords = db.prepare(
-    `UPDATE houses SET records_json = ?, written_at = ?, finished_at = COALESCE(finished_at, ?),
+    `UPDATE houses SET records_json = ?, written_at = ?,
+       finished_at = CASE ? WHEN 'move-in' THEN ? WHEN 'reopen' THEN NULL ELSE finished_at END,
        pending_json = CASE WHEN ? THEN NULL ELSE pending_json END WHERE id = ?`,
   )
   const skip = db.prepare(
@@ -107,7 +108,8 @@ export function createHouseStore(db: DatabaseSync, now: () => string): HouseStor
         updateRecords.run(
           JSON.stringify([...house.records, record]),
           at,
-          record.type === 'move-in' ? at : null,
+          record.type,
+          at,
           record.type === 'write' ? 1 : 0,
           id,
         )
