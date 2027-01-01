@@ -3,6 +3,7 @@ import { type HouseReplySlot, placeQuestions, planHouseTopics, toReplySlots } fr
 import { log } from '../log.js'
 import type { ParagraphStore } from '../paragraphs/store.js'
 import {
+  canDropGuess,
   canFinish,
   canRemove,
   canResize,
@@ -39,6 +40,7 @@ import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
  * | `DELETE /api/houses/:id` | まだ始めていないお題を飛ばす |
  * | `PUT /api/houses/:id/size` `{ size }` | 家の大きさ |
  * | `POST /api/houses/:id/guess` `{ target, text }` | 次の質問の予想（空なら飛ばした） |
+ * | `DELETE /api/houses/:id/guess/:target` | 予想の質問を消す（まだ答えていない間だけ） |
  * | `POST /api/houses/:id/turns` `{ card, target, replaces, text, turns }` | 1 文を書いて返事をもらう（`turns` = 知っている記録の数） |
  * | `DELETE /api/houses/:id/turns/:n` | 家具・明かりを取り外す |
  * | `POST /api/houses/:id/finish` | 住人の言い返しをもらい、つなぎを整える |
@@ -51,6 +53,7 @@ import { HttpError, isRecord, readJson, sendJson, stringField } from './http.js'
 const MAX_TEXT = 600
 const MAX_TOPIC = 300
 
+const GUESS = /^\/api\/houses\/(\d{1,9})\/guess\/(\d{1,9})$/
 const HOUSE = /^\/api\/houses\/(\d{1,9})(?:\/(size|guess|turns|finish|move-in|delete))?$/
 const TURN = /^\/api\/houses\/(\d{1,9})\/turns\/(\d{1,4})$/
 
@@ -231,6 +234,18 @@ export async function handleHouseApi(
     const target = Number(turn[2])
     const house = change(Number(turn[1]), options, (state) =>
       canRemove(state, target) ? { at: now, type: 'remove', target } : null,
+    )
+    sendJson(res, 200, { house })
+    return true
+  }
+
+  const asked = GUESS.exec(pathname)
+  if (asked !== null) {
+    if (req.method !== 'DELETE') throw wrongMethod()
+    const target = Number(asked[2])
+    // 飛ばしたときと同じ記録を足す
+    const house = change(Number(asked[1]), options, (state) =>
+      canDropGuess(state, target) ? { at: now, type: 'guess', target, text: '' } : null,
     )
     sendJson(res, 200, { house })
     return true

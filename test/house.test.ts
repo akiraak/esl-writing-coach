@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  canDropGuess,
   canFinish,
   canRemove,
   canResize,
@@ -361,6 +362,24 @@ describe('エッセイの街の決まり', () => {
     const fixed = readHouse([...TWO, write('own', 2, { guess: 'How much is it?' })])
     assert.equal(fixed.parts.find((p) => p.id === 2)?.guess, 'How much is it?')
     assert.deepEqual(placesFor(fixed, 'own'), [])
+  })
+
+  it('自分の質問は、答える前なら消せる。消すと飛ばしたのと同じになる', () => {
+    const state = readHouse(TWO)
+    assert.ok(canDropGuess(state, 2))
+    // 飛ばした部屋・部屋でないもの・もう答えた質問・引っ越した後
+    assert.ok(!canDropGuess(state, 6))
+    assert.ok(!canDropGuess(state, 4))
+    assert.ok(!canDropGuess(readHouse([...TWO, write('own', 2)]), 2))
+    assert.ok(!canDropGuess(readHouse([...TWO, { at, type: 'move-in' }]), 2))
+    const dropped = readHouse([...TWO, guess(2)])
+    assert.deepEqual(placesFor(dropped, 'own'), [])
+    assert.ok(!canDropGuess(dropped, 2))
+    assert.equal(phaseOf(dropped), 'cards')
+    assert.deepEqual(
+      dropped.parts.map((p) => p.text),
+      state.parts.map((p) => p.text),
+    )
   })
 
   it('AI の質問を先に使い、無ければ決まった文。元の文を書き直したら、その質問は消える', () => {

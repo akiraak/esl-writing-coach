@@ -618,6 +618,7 @@ export const en: Messages = {
     blueprintEmpty: 'Your sentences will appear here.',
     rewrite: 'Rewrite',
     remove: 'Remove',
+    dropGuess: 'Delete this question',
     parts: {
       opinion: 'Sign',
       room: 'Room',

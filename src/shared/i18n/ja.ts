@@ -670,6 +670,7 @@ export const ja = {
     blueprintEmpty: 'ここに、書いた文が並びます。',
     rewrite: '書き直す',
     remove: '取り外す',
+    dropGuess: 'この質問を消す',
     /** 設計図に出す、文の種類。 */
     parts: {
       opinion: '看板',

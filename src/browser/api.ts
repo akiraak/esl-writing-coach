@@ -267,6 +267,10 @@ export const resizeHouse = (id: number, size: HouseSize) =>
 export const sendGuess = (id: number, target: number, text: string) =>
   houseRequest('POST', housePath(id, '/guess'), { target, text })
 
+/** 自分で書いた質問を消す。 */
+export const dropGuess = (id: number, target: number) =>
+  houseRequest('DELETE', housePath(id, `/guess/${target}`))
+
 /** 1 文を書いて返事をもらう。`turns` は知っている記録の数。 */
 export const writeHouse = (id: number, writing: HouseWriting, turns: number) =>
   houseRequest('POST', housePath(id, '/turns'), { ...writing, turns })

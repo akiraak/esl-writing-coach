@@ -1,4 +1,5 @@
 import {
+  canDropGuess,
   canFinish,
   canRemove,
   canResize,
@@ -39,6 +40,7 @@ import { routeHash } from '../../shared/route.js'
 import { diffWords } from '../../shared/word-diff.js'
 import {
   deleteHouse,
+  dropGuess,
   moveIn,
   readTown,
   removePart,
@@ -710,9 +712,22 @@ function createHouse(
     )
   }
 
+  /** 自分の質問を消す。書きかけの文は残す。 */
+  async function dropOwn(target: number): Promise<void> {
+    const kept = { writing: writing?.card === 'own' ? null : writing, text }
+    await change(() => dropGuess(house.id, target))
+    if (error !== '') return
+    writing = kept.writing
+    text = kept.text
+    if (!isAlive()) return
+    draw()
+    // 消した質問で覚えていた書きかけを、今のカードに付け替える
+    if (writing !== null) storeDraft(house.id, { ...writing, text })
+  }
+
   function cardButton(q: HouseQuestion, chosen: boolean): HTMLElement {
     const label = cardLabel(state, handCard(state, q))
-    return h(
+    const card = h(
       'button',
       {
         type: 'button',
@@ -730,6 +745,24 @@ function createHouse(
       label.under === '' ? null : h('small', {}, label.under),
       h('b', { lang: 'en' }, q.en),
       h('span', { lang: 'ja' }, q.ja),
+    )
+    if (q.card !== 'own' || !canDropGuess(state, q.target)) return card
+    return h(
+      'div',
+      { class: 'tw-own-card' },
+      card,
+      h(
+        'button',
+        {
+          class: 'tw-x',
+          type: 'button',
+          disabled: busy,
+          title: m.dropGuess,
+          'aria-label': m.dropGuess,
+          onclick: () => void dropOwn(q.target),
+        },
+        '×',
+      ),
     )
   }
 

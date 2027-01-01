@@ -153,10 +153,17 @@ describe('街の API', () => {
       assert.equal((await call('POST', `/${id}/guess`, { target: room })).error, 'not_allowed')
       turns = guess.house.records.length
       if (i === 0) {
-        // 予想した質問の答えは、サポートの 1 つになる
+        // 予想した質問の答えは、サポートの 1 つになる。答えた質問は消せない
         const own = await put('own', room)
+        assert.equal((await call('DELETE', `/${id}/guess/${room}`)).error, 'not_allowed')
         assert.equal((await turn(id, 'example', room, turns)).error, 'not_allowed')
         turns = (await call('DELETE', `/${id}/turns/${own}`)).house.records.length
+        // まだ答えていなければ消せる（1 回だけ）
+        const dropped = await call('DELETE', `/${id}/guess/${room}`)
+        assert.equal(dropped.status, 200)
+        assert.equal((await call('DELETE', `/${id}/guess/${room}`)).error, 'not_allowed')
+        turns = dropped.house.records.length
+        assert.equal((await turn(id, 'own', room, turns)).error, 'not_allowed')
       }
       for (const detail of ['example', 'number'] as const) {
         // サポートと detail がそろうまで、仕上げは書けない

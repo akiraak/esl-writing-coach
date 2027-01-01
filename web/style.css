@@ -1019,6 +1019,10 @@ button.phrase:hover { border-color: var(--brand); background: var(--brand-soft);
 .tw-card.up { outline: 3px solid var(--c); }
 .tw-card.mine { padding: 8px 7px 7px; border: 3px dashed var(--c); background: var(--tw-paper); color: var(--tw-ink); }
 .tw-card:disabled { cursor: default; }
+.tw-own-card { position: relative; display: flex; }
+.tw-own-card .tw-card small:first-child { padding-right: 22px; }
+.tw-own-card .tw-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--tw-soft); font: 18px/1 var(--sans); cursor: pointer; }
+.tw-own-card .tw-x:hover:not(:disabled) { background: #f3dfc0; color: var(--tw-ink); }
 @media (max-width: 1400px) {
   .tw-build.rooms { grid-template-columns: 205px minmax(0, 1fr); }
   .rooms .tw-mind { padding: 12px; gap: 9px; } .rooms .tw-mind .tw-face { width: 50px; }

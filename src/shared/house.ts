@@ -675,6 +675,12 @@ export function canWrite(state: HouseState, writing: Omit<HouseWriting, 'text'>)
   return target !== null && placesFor(state, card).includes(target)
 }
 
+/** 自分で書いた質問を消せるか（まだ答えていない間だけ）。 */
+export function canDropGuess(state: HouseState, reason: number): boolean {
+  const asked = (partOf(state, reason)?.guess ?? '') !== ''
+  return asked && !state.movedIn && !childrenOf(state, reason).some((p) => p.card === 'own')
+}
+
 /** 取り外せるか（先に何も続いていないサポート・家具・明かりだけ。引っ越しの前まで）。 */
 export function canRemove(state: HouseState, id: number): boolean {
   const part = partOf(state, id)
